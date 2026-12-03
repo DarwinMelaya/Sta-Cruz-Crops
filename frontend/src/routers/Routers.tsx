@@ -1,5 +1,5 @@
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
-import { LandingPage, Dashboard } from "../pages";
+import { LandingPage, Dashboard, ReportEditor } from "../pages";
 
 const Routers = () => {
   return (
@@ -7,6 +7,7 @@ const Routers = () => {
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/report-editor" element={<ReportEditor />} />
       </Routes>
     </Router>
   );

@@ -5,7 +5,7 @@ import { Reveal } from "../../components/motion/Reveal";
 import { EASE_MOVE, EASE_OUT } from "../../lib/ease";
 import { useFarmData } from "../../hooks/useFarmData";
 import { ACCENT, CLASS_COLORS } from "../../lib/farmStyle";
-import { LuMap, LuSatellite, LuArrowLeftRight, LuSearch } from "react-icons/lu";
+import { LuMap, LuSatellite, LuArrowLeftRight, LuSearch, LuPenTool } from "react-icons/lu";
 import dostLogo from "../../data/stacruz/Pic/DOST.png";
 import cityLogo from "../../data/stacruz/Pic/Sta_Cruz_Logo.png";
 
@@ -18,6 +18,7 @@ const TOOLS = [
   { Icon: LuSatellite, title: "NDVI Imagery", body: "Sentinel-2 vegetation index scenes show crop vigor across the municipality, date by date.", to: "/dashboard" },
   { Icon: LuArrowLeftRight, title: "Historical Comparison", body: "Swipe between two image dates to see how fields changed across the cropping season.", to: "/dashboard" },
   { Icon: LuSearch, title: "Search & Reports", body: "Find a farm by ID or owner, filter by barangay and classification, and export results to CSV.", to: "/dashboard" },
+  { Icon: LuPenTool, title: "Report Editor", body: "Arrange maps, legend and text on a canvas like Canva, then export the report as PNG.", to: "/dashboard" },
 ];
 
 const STEPS = [
@@ -177,7 +178,7 @@ const LandingPage = () => {
       <section id="tools" className="bg-[#f3f6f1] py-14 md:py-20">
         <div className="mx-auto max-w-6xl px-4">
           <p className="text-center text-xs font-bold uppercase tracking-widest" style={{ color: ACCENT }}>Services</p><h2 className="text-center text-3xl font-extrabold text-slate-900">Tools &amp; services</h2>
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
             {TOOLS.map((f, i) => (
               <Reveal key={f.title} delay={i * 0.04}>
               <Link to={f.to} className="group block h-full rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-shadow hover:shadow-lg active:scale-[0.98]">

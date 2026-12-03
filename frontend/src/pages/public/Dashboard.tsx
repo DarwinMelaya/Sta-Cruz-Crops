@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { MotionConfig, motion } from "motion/react";
 import { EASE_OUT } from "../../lib/ease";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useFarmData } from "../../hooks/useFarmData";
 import { farmNdvi, loadRaster, ndviClass, NDVI_GRADIENT, type Raster } from "../../lib/ndvi";
 import type { Farm, FarmCollection, Scene } from "../../types/farm";
@@ -10,7 +10,7 @@ import FarmMap from "../../components/map/FarmMap";
 import FarmHistory from "../../components/map/FarmHistory";
 import { Donut, HBars, Histogram } from "../../components/charts/Charts";
 import SwipeHandle from "../../components/map/SwipeHandle";
-import { ALL_PARTS, downloadReport, reportTitle, type Orientation, type ReportParts } from "../../lib/report";
+import { ALL_PARTS, downloadReport, reportTitle, setReportDraft, type Orientation, type ReportParts } from "../../lib/report";
 
 const field =
   "w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20";
@@ -30,6 +30,7 @@ const useIsMobile = () => {
 
 const Dashboard = () => {
   const isMobile = useIsMobile();
+  const navigate = useNavigate();
   const [sheetOpen, setSheetOpen] = useState(false);
   const { farms, imagery, error } = useFarmData();
 
@@ -146,6 +147,10 @@ const Dashboard = () => {
     try { await downloadReport({ farms: filtered, imagery, orientation, parts, title: repTitle, dates: scenes.map((x) => x.date).filter((d) => !skipDates.includes(d)) }, "ndvi-report"); }
     catch (e) { setReportErr(e instanceof Error ? e.message : "Report failed"); }
     finally { setReporting(false); }
+  };
+  const editReport = () => {
+    setReportDraft({ farms: filtered, imagery, orientation, parts, title: repTitle, dates: scenes.map((x) => x.date).filter((d) => !skipDates.includes(d)) });
+    navigate("/report-editor");
   };
   const selectFarm = (f: Farm | null) => { setSelected(f); if (f) setSheetOpen(true); };
   const pickDate = (d: string) => (compare ? setDateB(d) : setDateA(d));
@@ -361,6 +366,9 @@ const Dashboard = () => {
             </fieldset>
             <button disabled={reporting || filtered.features.length === 0 || skipDates.length >= scenes.length} onClick={makeReport} className="w-full rounded-lg px-3 py-2 text-sm font-bold text-white disabled:opacity-50" style={{ background: ACCENT }}>
               {reporting ? "Generating…" : "Download report (PNG)"}
+            </button>
+            <button disabled={filtered.features.length === 0 || skipDates.length >= scenes.length} onClick={editReport} className="w-full rounded-lg border border-emerald-600 px-3 py-2 text-sm font-bold text-emerald-800 disabled:opacity-50">
+              Edit in editor
             </button>
             {reportErr && <p className="text-xs text-red-600">{reportErr}</p>}
           </section>

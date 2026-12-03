@@ -57,6 +57,9 @@ export interface ReportParts {
 }
 export const ALL_PARTS: ReportParts = { logos: true, legend: true, table: true, description: true, scale: true, footer: true };
 
+export interface ReportObject { id: string; label: string; x: number; y: number; w: number; h: number }
+export interface ReportLayout { canvas: HTMLCanvasElement; objects: ReportObject[]; title: string; description: string }
+
 export interface ReportOptions {
   farms: FarmCollection;       // already filtered
   imagery: ImageryIndex;
@@ -64,6 +67,7 @@ export interface ReportOptions {
   dates?: string[];            // default: all scenes
   parts?: Partial<ReportParts>; // default: everything
   title?: string;              // default: from filtered barangay
+  description?: string;        // default: auto-generated summary
 }
 
 export function reportTitle(farms: FarmCollection, fallback: string) {
@@ -74,7 +78,7 @@ export function reportTitle(farms: FarmCollection, fallback: string) {
   return `${place}, Marinduque`.toUpperCase();
 }
 
-export async function buildReport(o: ReportOptions): Promise<HTMLCanvasElement> {
+export async function buildReportLayout(o: ReportOptions): Promise<ReportLayout> {
   const scenes = o.imagery.scenes.filter((s) => !o.dates || o.dates.includes(s.date));
   if (!scenes.length) throw new Error("No imagery scenes");
   const farms = o.farms.features;
@@ -95,6 +99,9 @@ export async function buildReport(o: ReportOptions): Promise<HTMLCanvasElement> 
   cv.width = W; cv.height = H;
   const ctx = cv.getContext("2d")!;
   ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+  const objects: ReportObject[] = [];
+  const add = (id: string, label: string, x: number, y: number, w: number, h: number) =>
+    objects.push({ id, label, x: Math.round(x), y: Math.round(y), w: Math.ceil(w), h: Math.ceil(h) });
 
   const M = 60, HEAD = 340, FOOT = 110, GAP = 50;
   const text = (t: string, x: number, y: number, size: number, color = "#fff", weight = "400", align: CanvasTextAlign = "left") => {
@@ -113,6 +120,7 @@ export async function buildReport(o: ReportOptions): Promise<HTMLCanvasElement> 
 
   // Header
   ctx.fillStyle = GREEN; ctx.fillRect(0, 0, W, HEAD);
+  add("header", "Header", 0, 0, W, HEAD);
   ctx.fillStyle = GOLD; ctx.fillRect(0, HEAD - 14, W, 14);
   const R = 135, cy = (HEAD - 14) / 2;
   if (P.logos) { logo(logos[0], M + R, cy, R); logo(logos[1], W - M - R, cy, R); }
@@ -128,6 +136,7 @@ export async function buildReport(o: ReportOptions): Promise<HTMLCanvasElement> 
   const FT = P.footer ? FOOT : 0;
   if (P.footer) {
   ctx.fillStyle = GREEN; ctx.fillRect(0, H - FOOT, W, FOOT);
+  add("footer", "Footer", 0, H - FOOT, W, FOOT);
   text(`${title}  |  Sentinel-2 NDVI time series  |  Generated ${fmtDate(new Date().toISOString().slice(0, 10), false)}`, M, H - FOOT / 2, 42);
   text("Sta. Cruz CropWatch", W - M, H - FOOT / 2, 46, GOLD, "700", "right");
   }
@@ -167,6 +176,7 @@ export async function buildReport(o: ReportOptions): Promise<HTMLCanvasElement> 
   stats.forEach((st, i) => {
     const x = mapsRect.x + (i % mapCols) * (cw + GAP), y = mapsRect.y + Math.floor(i / mapCols) * (ch + GAP);
     box(x, y, cw, ch, fmtDate(st.date, true).toUpperCase());
+    add(`map-${st.date}`, `Map ${fmtDate(st.date, false)}`, x, y, cw, ch);
     text(`Farm mean NDVI  ${st.mean === null ? "n/a" : st.mean.toFixed(2)}`, x + cw - 30, y + 40, 40, GOLD, "700", "right");
     const ix = x + 3, iy = y + 80, iw = cw - 6, ih = ch - 83, pad = 24;
     ctx.fillStyle = BG; ctx.fillRect(ix, iy, iw, ih);
@@ -200,7 +210,7 @@ export async function buildReport(o: ReportOptions): Promise<HTMLCanvasElement> 
   const legendH = 300;
   const rowH = 62;
   const tableH = 80 + 70 + rowH * (stats.length + 0) + 30;
-  const descText =
+  const autoDesc =
     `This report summarizes standing-crop vigour for ${title.replace(/, MARINDUQUE$/, "")} using Sentinel-2 NDVI ` +
     `imagery from ${fmtDate(first, true)}${first !== last ? ` to ${fmtDate(last, true)}` : ""}. ` +
     `Each map shows NDVI clipped to ${farms.length.toLocaleString()} digitized farm parcels (${totalHa.toFixed(1)} ha), with parcel boundaries in white. ` +
@@ -209,6 +219,7 @@ export async function buildReport(o: ReportOptions): Promise<HTMLCanvasElement> 
     (stats.length > 1 && stats[0].mean !== null && stats[stats.length - 1].mean !== null
       ? ` Mean NDVI moved from ${stats[0].mean.toFixed(2)} to ${stats[stats.length - 1].mean!.toFixed(2)} over the period.`
       : "");
+  const descText = o.description?.trim() || autoDesc;
   const descSize = land ? 38 : 40;
   ctx.font = `400 ${descSize}px ${FONT}`;
 
@@ -218,6 +229,7 @@ export async function buildReport(o: ReportOptions): Promise<HTMLCanvasElement> 
   const c1x = sideRect.x, c2x = twoCols ? sideRect.x + colW + GAP : sideRect.x;
   const drawLegend = (x: number, y: number) => {
     box(x, y, colW, legendH, "NDVI & FARM LEGEND");
+    add("legend", "Legend", x, y, colW, legendH);
     const gx = x + 40, gy = y + 120, gwid = colW - 80;
     const g = ctx.createLinearGradient(gx, 0, gx + gwid, 0);
     STOPS.forEach(([v, c]) => g.addColorStop(v, c));
@@ -234,6 +246,7 @@ export async function buildReport(o: ReportOptions): Promise<HTMLCanvasElement> 
   };
   const drawTable = (x: number, y: number) => {
     box(x, y, colW, tableH, "FARMS WITH STANDING CROP REPORT");
+    add("table", "Table", x, y, colW, tableH);
     const cx = [x + 30, x + colW * 0.62, x + colW - 30];
     text("Date", cx[0], y + 120, 32, "#0f172a", "700");
     text("Total area", cx[1], y + 120, 32, "#0f172a", "700", "right");
@@ -248,11 +261,13 @@ export async function buildReport(o: ReportOptions): Promise<HTMLCanvasElement> 
   };
   const drawDesc = (x: number, y: number, h: number) => {
     box(x, y, colW, h, "ABOUT THIS REPORT");
+    add("desc", "Description", x, y, colW, h);
     ctx.font = `400 ${descSize}px ${FONT}`;
     wrap(ctx, descText, colW - 60).forEach((l, i) => text(l, x + 30, y + 80 + 50 + i * (descSize * 1.4), descSize, "#1e293b"));
   };
   const drawKey = (x: number, y: number, h: number) => {
     ctx.fillStyle = "#fff"; ctx.fillRect(x, y, colW, h);
+    add("key", "Scale & seal", x, y, colW, h);
     ctx.strokeStyle = "#cbd5c8"; ctx.lineWidth = 3; ctx.strokeRect(x, y, colW, h);
     // logo + north arrow + scale bar
     const lr = Math.min(130, h / 2 - 30);
@@ -297,11 +312,11 @@ export async function buildReport(o: ReportOptions): Promise<HTMLCanvasElement> 
       } else if (P.scale) drawKey(x2, sideRect.y, keyH);
     }
   }
-  return cv;
+  return { canvas: cv, objects, title, description: descText };
 }
 
 export async function downloadReport(o: ReportOptions, name = "ndvi-report") {
-  const cv = await buildReport(o);
+  const cv = (await buildReportLayout(o)).canvas;
   const blob = await new Promise<Blob | null>((r) => cv.toBlob(r, "image/png"));
   if (!blob) throw new Error("PNG export failed");
   const a = document.createElement("a");
@@ -310,3 +325,8 @@ export async function downloadReport(o: ReportOptions, name = "ndvi-report") {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+
+// Hand-off from Dashboard to the editor page (lost on refresh by design).
+let draft: ReportOptions | null = null;
+export const setReportDraft = (o: ReportOptions) => { draft = o; };
+export const getReportDraft = () => draft;
