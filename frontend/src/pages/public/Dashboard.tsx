@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { MotionConfig, motion } from "motion/react";
 import { EASE_OUT } from "../../lib/ease";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useFarmData } from "../../hooks/useFarmData";
 import { farmNdvi, loadRaster, ndviClass, NDVI_GRADIENT, type Raster } from "../../lib/ndvi";
 import type { Farm, FarmCollection, Scene } from "../../types/farm";
@@ -9,11 +9,13 @@ import { ACCENT, CLASS_COLORS, NO_DATA, classColor } from "../../lib/farmStyle";
 import FarmMap from "../../components/map/FarmMap";
 import FarmHistory from "../../components/map/FarmHistory";
 import { Donut, HBars, Histogram } from "../../components/charts/Charts";
+import SiteNav from "../../components/layout/SiteNav";
 import SwipeHandle from "../../components/map/SwipeHandle";
 import { ALL_PARTS, downloadReport, reportTitle, setReportDraft, type Orientation, type ReportParts } from "../../lib/report";
 
 const field =
   "w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20";
+const label = "text-xs font-bold uppercase tracking-widest";
 const NO_SCENES: Scene[] = [];
 const uniq = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => !!x))].sort();
 
@@ -159,13 +161,15 @@ const Dashboard = () => {
   return (
     <MotionConfig reducedMotion="user">
     <div className="flex h-dvh flex-col bg-[#f3f6f1] text-slate-800">
-      <header className="flex items-center justify-between gap-2 border-b-4 bg-white px-3 py-2.5 shadow-sm sm:px-4" style={{ borderColor: ACCENT }}>
-        <Link to="/" className="flex items-center gap-2 text-lg font-extrabold" style={{ color: ACCENT }}>
-          <span className="grid h-8 w-8 place-items-center rounded-lg text-white" style={{ background: ACCENT }}>🌾</span><span>Sta. Cruz <span className="text-slate-800">CropWatch</span></span> <span className="hidden text-xs font-bold uppercase tracking-widest text-slate-400 sm:inline">Farm Boundary Map</span>
-        </Link>
-        <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 sm:px-3 sm:text-xs">
-          {filtered.features.length}/{farms.features.length} parcels<span className="hidden sm:inline"> · {totalHa.toFixed(2)} ha</span>
-        </span>
+      <header className="relative z-[1200] bg-[#f3f6f1] px-3 py-3">
+        <SiteNav
+          links={[{ label: "Home", to: "/" }, { label: "Farm map", to: "/dashboard" }]}
+          right={
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800 sm:px-4">
+              {filtered.features.length}/{farms.features.length} parcels<span className="hidden sm:inline"> · {totalHa.toFixed(2)} ha</span>
+            </span>
+          }
+        />
       </header>
 
       <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
@@ -189,7 +193,7 @@ const Dashboard = () => {
           </section>
 
           <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-            <h2 className="text-xs font-bold uppercase tracking-widest" style={{ color: ACCENT }}>Analytics</h2>
+            <h2 className={label} style={{ color: ACCENT }}>Analytics</h2>
             <div>
               <h3 className="text-sm font-semibold text-slate-900">Area by NDVI classification</h3>
               <p className="mb-2 text-[11px] text-slate-500">{classRaster ? `Mean NDVI per parcel, ${classDate}: Bare <0.2 · Sparse 0.2–0.4 · Dense ≥0.4` : "Loading NDVI image… showing digitized classes"}</p>
@@ -221,7 +225,7 @@ const Dashboard = () => {
 
           <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-bold uppercase tracking-widest" style={{ color: ACCENT }}>Parcels ({filtered.features.length})</h2>
+              <h2 className={label} style={{ color: ACCENT }}>Parcels ({filtered.features.length})</h2>
               <select className="rounded border border-slate-300 px-1 py-0.5 text-xs" value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)}>
                 <option value="area">Largest area</option>
                 <option value="owner">Owner A–Z</option>
@@ -247,7 +251,7 @@ const Dashboard = () => {
 
           <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-bold uppercase tracking-widest" style={{ color: ACCENT }}>Search &amp; filter</h2>
+              <h2 className={label} style={{ color: ACCENT }}>Search &amp; filter</h2>
               <div className="flex gap-3 text-xs">
                 {hasFilter && <button className="text-emerald-700 underline" onClick={reset}>Reset</button>}
                 <button className="text-emerald-700 underline" onClick={exportCsv}>Export CSV</button>
@@ -281,7 +285,7 @@ const Dashboard = () => {
           </section>
 
           <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-            <h2 className="text-xs font-bold uppercase tracking-widest" style={{ color: ACCENT }}>Layers</h2>
+            <h2 className={label} style={{ color: ACCENT }}>Layers</h2>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={showFarms} onChange={(e) => setShowFarms(e.target.checked)} /> Farm boundaries
             </label>
@@ -298,7 +302,7 @@ const Dashboard = () => {
           </section>
 
           <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-            <h2 className="text-xs font-bold uppercase tracking-widest" style={{ color: ACCENT }}>Historical imagery</h2>
+            <h2 className={label} style={{ color: ACCENT }}>Historical imagery</h2>
             <label className="block text-xs text-slate-500">
               {compare ? "Before (left)" : "Image date"}
               <select className={field} value={dateA} onChange={(e) => setDateA(e.target.value)}>
@@ -338,7 +342,7 @@ const Dashboard = () => {
           </section>
 
           <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-            <h2 className="text-xs font-bold uppercase tracking-widest" style={{ color: ACCENT }}>Generate report</h2>
+            <h2 className={label} style={{ color: ACCENT }}>Generate report</h2>
             <p className="text-xs text-slate-500">
               Map-sheet image (PNG) like the QGIS layout: one NDVI map per image date, legend, date table, scale bar and a short description. Uses current filters.
             </p>
@@ -383,7 +387,7 @@ const Dashboard = () => {
           )}
         </motion.aside>
 
-        <main className="relative min-h-0 flex-1">
+        <main className="relative isolate mx-3 mb-3 min-h-0 flex-1 overflow-hidden rounded-2xl border border-slate-200 md:ml-3">
           <FarmMap farms={filtered} selected={selected} onSelect={selectFarm} showFarms={showFarms} before={before} after={after} split={split} opacity={opacity} />
           {after && <SwipeHandle split={split} onChange={setSplit} labelLeft={dateA} labelRight={dateB} />}
         </main>

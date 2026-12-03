@@ -1,3 +1,9 @@
 @import "tailwindcss";
 
+/* One font for every page, including the shared navbar. */
+@theme {
+  --font-sans: Inter, ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-rust: #9a3412;
+}
+
 .ndvi-img { image-rendering: pixelated; }

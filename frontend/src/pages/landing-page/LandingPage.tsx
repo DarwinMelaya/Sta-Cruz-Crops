@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Reveal } from "../../components/motion/Reveal";
+import SiteNav, { type NavLinkDef } from "../../components/layout/SiteNav";
 import { EASE_MOVE, EASE_OUT } from "../../lib/ease";
 import { useFarmData } from "../../hooks/useFarmData";
 import { ACCENT, CLASS_COLORS } from "../../lib/farmStyle";
@@ -19,6 +20,13 @@ const TOOLS = [
   { Icon: LuArrowLeftRight, title: "Historical Comparison", body: "Swipe between two image dates to see how fields changed across the cropping season.", to: "/dashboard" },
   { Icon: LuSearch, title: "Search & Reports", body: "Find a farm by ID or owner, filter by barangay and classification, and export results to CSV.", to: "/dashboard" },
   { Icon: LuPenTool, title: "Report Editor", body: "Arrange maps, legend and text on a canvas like Canva, then export the report as PNG.", to: "/dashboard" },
+];
+
+const NAV_LINKS: NavLinkDef[] = [
+  { label: "About", href: "#about" },
+  { label: "Tools", items: TOOLS.map((t) => ({ label: t.title, to: t.to, Icon: t.Icon })) },
+  { label: "Coverage", href: "#coverage" },
+  { label: "FAQ", href: "#faq" },
 ];
 
 const STEPS = [
@@ -40,7 +48,6 @@ const LandingPage = () => {
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<number | null>(0);
-  const [menu, setMenu] = useState(false);
   const props = farms?.features.map((f) => f.properties) ?? [];
   const totalHa = props.reduce((s, p) => s + p.areaHa, 0);
   const dates = imagery?.scenes.map((s) => s.date) ?? [];
@@ -66,46 +73,18 @@ const LandingPage = () => {
       <div className="bg-[#14301f] px-4 py-1.5 text-center text-xs text-emerald-100">
         Satellite-based crop monitoring for Sta. Cruz · Data refreshed from Sentinel-2 imagery
       </div>
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3">
-          <a href="#top" className="flex min-w-0 items-center gap-2 text-base font-extrabold sm:text-lg" style={{ color: ACCENT }}>
-            <img src={dostLogo} alt="DOST" className="h-9 w-9 shrink-0 rounded-full bg-white object-contain" />
-            <img src={cityLogo} alt="Municipality of Sta. Cruz, Marinduque" className="h-9 w-9 shrink-0 rounded-full bg-white object-contain" />
-            <span className="truncate">Sta. Cruz <span className="text-slate-800">CropWatch</span></span>
-          </a>
-          <nav className="flex items-center gap-3 text-sm font-medium text-slate-600 sm:gap-6">
-            {NAV.map(([label, href]) => (
-              <a key={href} href={href} className="hidden hover:text-emerald-600 md:inline">{label}</a>
-            ))}
-            <MLink to="/dashboard" whileTap={{ scale: 0.97 }} transition={{ duration: 0.08 }} className="shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-white hover:opacity-90 sm:px-4" style={{ background: ACCENT }}>Open map</MLink>
-            <button
-              aria-label="Menu"
-              aria-expanded={menu}
-              onClick={() => setMenu(!menu)}
-              className="grid h-10 w-10 place-items-center rounded-md border border-slate-200 text-lg md:hidden"
-            >{menu ? "✕" : "☰"}</button>
-          </nav>
+      <header className="sticky top-0 z-30 h-0">
+        <div className="px-3 pt-3">
+        <SiteNav
+          links={NAV_LINKS}
+          right={<MLink to="/dashboard" whileTap={{ scale: 0.97 }} transition={{ duration: 0.08 }} className="shrink-0 whitespace-nowrap rounded-full bg-rust px-4 py-2 text-sm font-semibold text-white hover:opacity-90 sm:px-5">Open map</MLink>}
+        />
         </div>
-        <AnimatePresence>
-          {menu && (
-            <motion.div
-              key="menu"
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0, transition: { duration: 0.18, ease: EASE_OUT } }}
-              exit={{ opacity: 0, transition: { duration: 0.1 } }}
-              className="border-t border-slate-100 bg-white px-4 py-2 md:hidden"
-            >
-              {NAV.map(([label, href]) => (
-                <a key={href} href={href} onClick={() => setMenu(false)} className="block py-3 text-base font-medium text-slate-700">{label}</a>
-              ))}
-            </motion.div>
-          )}
-        </AnimatePresence>
       </header>
 
       <section id="top" className="text-white" style={{ background: "linear-gradient(90deg, rgba(10,25,15,.95), rgba(10,25,15,.65)), radial-gradient(circle at 80% 30%, #2f6b3f, #0a190f)" }}>
         <motion.div
-          className="mx-auto max-w-6xl px-4 py-14 sm:py-20 md:py-28"
+          className="mx-auto max-w-6xl px-4 pb-14 pt-28 sm:pb-20 sm:pt-32 md:pb-28 md:pt-40"
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: EASE_OUT }}
