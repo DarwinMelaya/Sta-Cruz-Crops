@@ -19,6 +19,7 @@
     "dotenv": "^16.6.1",
     "geotiff": "^3.0.5",
     "leaflet": "^1.9.4",
+    "maplibre-gl": "^6.20.0",
     "motion": "^14.14.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",

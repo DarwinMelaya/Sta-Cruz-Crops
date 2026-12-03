@@ -7,6 +7,7 @@ import { farmNdvi, loadRaster, ndviClass, NDVI_GRADIENT, type Raster } from "../
 import type { Farm, FarmCollection, Scene } from "../../types/farm";
 import { ACCENT, CLASS_COLORS, NO_DATA, classColor } from "../../lib/farmStyle";
 import FarmMap from "../../components/map/FarmMap";
+import FarmMap3D from "../../components/map/FarmMap3D";
 import FarmHistory from "../../components/map/FarmHistory";
 import { Donut, HBars, Histogram } from "../../components/charts/Charts";
 import SiteNav from "../../components/layout/SiteNav";
@@ -43,6 +44,7 @@ const Dashboard = () => {
   const [classification, setClassification] = useState(params.get("class") ?? "");
   const [sortBy, setSortBy] = useState<"area" | "owner" | "id">("area");
   const [showFarms, setShowFarms] = useState(true);
+  const [view3d, setView3d] = useState(false);
   const [selected, setSelected] = useState<Farm | null>(null);
 
   // Empty string = default (earliest / latest scene), resolved below.
@@ -388,8 +390,15 @@ const Dashboard = () => {
         </motion.aside>
 
         <main className="relative isolate mx-3 mb-3 min-h-0 flex-1 overflow-hidden rounded-2xl border border-slate-200 md:ml-3">
-          <FarmMap farms={filtered} selected={selected} onSelect={selectFarm} showFarms={showFarms} before={before} after={after} split={split} opacity={opacity} />
-          {after && <SwipeHandle split={split} onChange={setSplit} labelLeft={dateA} labelRight={dateB} />}
+          {view3d
+            ? <FarmMap3D farms={filtered} selected={selected} onSelect={selectFarm} showFarms={showFarms} />
+            : <FarmMap farms={filtered} selected={selected} onSelect={selectFarm} showFarms={showFarms} before={before} after={after} split={split} opacity={opacity} />}
+          <div className="absolute left-3 top-3 z-[1000] flex overflow-hidden rounded-lg border border-slate-300 bg-white text-xs font-bold shadow md:left-auto md:right-16">
+            {([["2D satellite", false], ["3D parcels", true]] as const).map(([name, v]) => (
+              <button key={name} aria-pressed={view3d === v} onClick={() => setView3d(v)} className={`px-3 py-2 ${view3d === v ? "text-white" : "text-slate-600 hover:bg-slate-50"}`} style={view3d === v ? { background: ACCENT } : undefined}>{name}</button>
+            ))}
+          </div>
+          {!view3d && after && <SwipeHandle split={split} onChange={setSplit} labelLeft={dateA} labelRight={dateB} />}
         </main>
         {isMobile && !sheetOpen && (
           <motion.button
