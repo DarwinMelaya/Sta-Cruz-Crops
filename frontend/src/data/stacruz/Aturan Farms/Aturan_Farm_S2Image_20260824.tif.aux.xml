@@ -1,0 +1,12 @@
+<PAMDataset>
+  <PAMRasterBand band="1">
+    <Description>NDVI</Description>
+    <Metadata>
+      <MDI key="STATISTICS_MINIMUM">0.24234326183796</MDI>
+      <MDI key="STATISTICS_MAXIMUM">0.92257863283157</MDI>
+      <MDI key="STATISTICS_MEAN">0.77992434225677</MDI>
+      <MDI key="STATISTICS_STDDEV">0.080703747730732</MDI>
+      <MDI key="STATISTICS_VALID_PERCENT">28.18</MDI>
+    </Metadata>
+  </PAMRasterBand>
+</PAMDataset>
