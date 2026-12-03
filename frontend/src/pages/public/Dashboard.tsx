@@ -165,7 +165,7 @@ const Dashboard = () => {
         <SiteNav
           links={[{ label: "Home", to: "/" }, { label: "Farm map", to: "/dashboard" }]}
           right={
-            <span className="shrink-0 whitespace-nowrap rounded-full bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800 sm:px-4">
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-white/15 px-3 py-2 text-sm font-semibold text-white sm:px-4">
               {filtered.features.length}/{farms.features.length} parcels<span className="hidden sm:inline"> · {totalHa.toFixed(2)} ha</span>
             </span>
           }
@@ -186,7 +186,7 @@ const Dashboard = () => {
           <section className="grid grid-cols-3 gap-2">
             {[["Parcels", filtered.features.length.toLocaleString()], ["Total ha", totalHa.toFixed(1)], ["Avg ha", avgHa.toFixed(2)]].map(([k, v]) => (
               <div key={k} className="rounded-xl border border-slate-200 bg-white p-2.5 text-center shadow-sm">
-                <div className="text-xl font-extrabold" style={{ color: ACCENT }}>{v}</div>
+                <div className="text-xl font-extrabold leading-tight" style={{ color: ACCENT }}>{v}</div>
                 <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{k}</div>
               </div>
             ))}
@@ -195,16 +195,16 @@ const Dashboard = () => {
           <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
             <h2 className={label} style={{ color: ACCENT }}>Analytics</h2>
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">Area by NDVI classification</h3>
+              <h3 className="text-sm font-extrabold leading-tight text-slate-900">Area by NDVI classification</h3>
               <p className="mb-2 text-[11px] text-slate-500">{classRaster ? `Mean NDVI per parcel, ${classDate}: Bare <0.2 · Sparse 0.2–0.4 · Dense ≥0.4` : "Loading NDVI image… showing digitized classes"}</p>
               <Donut unit="ha" data={byClass.map((c) => ({ label: c.name, value: c.ha, color: classColor(c.name) }))} />
             </div>
             <div>
-              <h3 className="mb-2 text-sm font-semibold text-slate-900">Top barangays by area</h3>
+              <h3 className="mb-2 text-sm font-extrabold leading-tight text-slate-900">Top barangays by area</h3>
               <HBars unit="ha" data={topBrgy} />
             </div>
             <div>
-              <h3 className="mb-2 text-sm font-semibold text-slate-900">Parcel size distribution (ha)</h3>
+              <h3 className="mb-2 text-sm font-extrabold leading-tight text-slate-900">Parcel size distribution (ha)</h3>
               <Histogram bins={bins} />
             </div>
           </section>
@@ -217,7 +217,7 @@ const Dashboard = () => {
                 className={`rounded-xl border bg-white p-2 text-left shadow-sm ${classification === c.name ? "border-emerald-600 ring-2 ring-emerald-600/20" : "border-slate-200"}`}
               >
                 <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: classColor(c.name) }} />
-                <div className="mt-1 text-base font-bold text-slate-900">{c.ha.toFixed(1)}<span className="text-[10px] font-medium text-slate-500"> ha</span></div>
+                <div className="mt-1 text-base font-extrabold leading-tight text-slate-900">{c.ha.toFixed(1)}<span className="text-[10px] font-medium text-slate-500"> ha</span></div>
                 <div className="text-[10px] leading-tight text-slate-500">{c.name} · {c.count}</div>
               </button>
             ))}

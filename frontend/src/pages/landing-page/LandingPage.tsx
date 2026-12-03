@@ -70,14 +70,11 @@ const LandingPage = () => {
   return (
     <MotionConfig reducedMotion="user">
     <div className="min-h-screen overflow-x-hidden bg-white text-slate-800">
-      <div className="bg-[#14301f] px-4 py-1.5 text-center text-xs text-emerald-100">
-        Satellite-based crop monitoring for Sta. Cruz · Data refreshed from Sentinel-2 imagery
-      </div>
       <header className="sticky top-0 z-30 h-0">
         <div className="px-3 pt-3">
         <SiteNav
           links={NAV_LINKS}
-          right={<MLink to="/dashboard" whileTap={{ scale: 0.97 }} transition={{ duration: 0.08 }} className="shrink-0 whitespace-nowrap rounded-full bg-rust px-4 py-2 text-sm font-semibold text-white hover:opacity-90 sm:px-5">Open map</MLink>}
+          right={<MLink to="/dashboard" whileTap={{ scale: 0.97 }} transition={{ duration: 0.08 }} className="shrink-0 whitespace-nowrap rounded-full bg-white px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 sm:px-5">Open map</MLink>}
         />
         </div>
       </header>

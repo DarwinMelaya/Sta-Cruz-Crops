@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
-import { LuArrowLeft, LuBringToFront, LuCircle, LuCopy, LuDownload, LuGripVertical, LuAlignCenter, LuAlignLeft, LuAlignRight, LuImagePlus, LuLayoutGrid, LuPlus, LuLoaderCircle, LuMaximize, LuMinus, LuMousePointer2, LuPencil, LuRectangleHorizontal, LuRedo2, LuRotateCcw, LuSendToBack, LuSquare, LuTrash2, LuTriangle, LuUndo2, LuX, LuZoomIn, LuZoomOut } from "react-icons/lu";
+import { Navigate } from "react-router-dom";
+import SiteNav from "../../components/layout/SiteNav";
+import { LuBringToFront, LuCircle, LuCopy, LuDownload, LuGripVertical, LuAlignCenter, LuAlignLeft, LuAlignRight, LuImagePlus, LuLayoutGrid, LuPlus, LuLoaderCircle, LuMaximize, LuMinus, LuMousePointer2, LuPencil, LuRectangleHorizontal, LuRedo2, LuRotateCcw, LuSendToBack, LuSquare, LuTrash2, LuTriangle, LuUndo2, LuX, LuZoomIn, LuZoomOut } from "react-icons/lu";
 import { ACCENT, SELECTED } from "../../lib/farmStyle";
 import { buildReportLayout, getReportDraft, type ReportField, type ReportObject } from "../../lib/report";
 
@@ -22,6 +23,7 @@ const HISTORY_MAX = 100;
 const field = "w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20";
 const ring = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40";
 const tool = `inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 ${ring}`;
+const glass = `inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/15 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 ${ring}`;
 const MIN_ZOOM = 0.1, MAX_ZOOM = 2;
 const SHAPES: { kind: Exclude<ShapeKind, "image" | "text">; label: string; w: number; h: number; Icon: typeof LuSquare }[] = [
   { kind: "rect", label: "Rectangle", w: 500, h: 350, Icon: LuSquare },
@@ -506,18 +508,21 @@ const ReportEditor = () => {
 
   return (
     <div className="flex h-dvh flex-col bg-[#f3f6f1] text-slate-800">
-      <header className="flex items-center gap-1 border-b-4 bg-white px-3 py-2 shadow-sm sm:gap-2 sm:px-4" style={{ borderColor: ACCENT }}>
-        <Link to="/dashboard" className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 ${ring}`}>
-          <LuArrowLeft aria-hidden /> <span className="hidden sm:inline">Back to map</span>
-        </Link>
-        <h1 className="min-w-0 flex-1 truncate text-base font-extrabold sm:text-lg" style={{ color: ACCENT }}>Report editor</h1>
-        <button className={tool} onClick={undo} disabled={!hist.undo} aria-label="Undo" title="Undo (Ctrl+Z)"><LuUndo2 aria-hidden /></button>
-        <button className={tool} onClick={redo} disabled={!hist.redo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><LuRedo2 aria-hidden /></button>
-        <button className={tool} onClick={resetLayout} title="Put every item back where it started"><LuRotateCcw aria-hidden /> <span className="hidden sm:inline">Reset layout</span></button>
-        <button disabled={busy || !size.w} onClick={exportPng}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold text-white transition-opacity hover:opacity-90 active:scale-[0.97] disabled:opacity-50 ${ring}`} style={{ background: ACCENT }}>
-          <LuDownload aria-hidden /> Download PNG
-        </button>
+      <header className="relative z-30 bg-[#f3f6f1] px-3 py-3">
+        <SiteNav
+          links={[{ label: "Home", to: "/" }, { label: "Farm map", to: "/dashboard" }]}
+          right={
+            <div className="flex shrink-0 items-center gap-0.5">
+              <button className={glass} onClick={undo} disabled={!hist.undo} aria-label="Undo" title="Undo (Ctrl+Z)"><LuUndo2 aria-hidden /></button>
+              <button className={glass} onClick={redo} disabled={!hist.redo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><LuRedo2 aria-hidden /></button>
+              <button className={glass} onClick={resetLayout} aria-label="Reset layout" title="Put every item back where it started"><LuRotateCcw aria-hidden /> <span className="hidden lg:inline">Reset</span></button>
+              <button disabled={busy || !size.w} onClick={exportPng}
+                className={`inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-emerald-900 transition-colors hover:bg-emerald-50 active:scale-[0.97] disabled:opacity-50 ${ring}`}>
+                <LuDownload aria-hidden /> <span className="hidden sm:inline">Download PNG</span>
+              </button>
+            </div>
+          }
+        />
       </header>
       {err && <div role="alert" className="border-b border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">{err}</div>}
 
@@ -582,7 +587,7 @@ const ReportEditor = () => {
           </div>
         </aside>
 
-        <main ref={mainRef} className="relative order-1 min-h-0 flex-1 overflow-auto bg-[#e4e9e1] md:order-2" onPointerDown={(e) => { if (e.target === e.currentTarget) select(null); }}>
+        <main ref={mainRef} className="relative order-1 mx-3 mb-3 min-h-0 flex-1 overflow-auto rounded-2xl border border-slate-200 bg-[#e4e9e1] md:order-2" onPointerDown={(e) => { if (e.target === e.currentTarget) select(null); }}>
           <div className="pointer-events-none sticky top-3 z-10 flex justify-center px-3">
             <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-md">
               {selected ? (
