@@ -2,7 +2,7 @@ import { useState, type SubmitEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import supabase from "../../utils/supabaseClient";
-import { setUser, type AppUser } from "../../utils/session";
+import { homePath, setUser, type AppUser } from "../../utils/session";
 import AuthForm, { inputCls } from "./AuthForm";
 
 const Login = () => {
@@ -22,7 +22,7 @@ const Login = () => {
     if (!user) return toast.error("Invalid email or password.");
     setUser(user, remember);
     toast.success(`Welcome, ${user.full_name}!`);
-    navigate(user.role === "super_admin" ? "/super-admin" : "/dashboard");
+    navigate(homePath(user.role));
   };
 
   return (

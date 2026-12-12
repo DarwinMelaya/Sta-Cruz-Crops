@@ -1,13 +1,13 @@
+import type { ReactNode } from "react";
 import { Outlet } from "react-router-dom";
-import SuperAdminSidebar from "./sidebar/SuperAdminSidebar";
 
-const SuperAdminLayout = () => (
+const DashboardLayout = ({ sidebar }: { sidebar: ReactNode }) => (
   <div className="flex min-h-screen bg-emerald-50">
-    <SuperAdminSidebar />
+    {sidebar}
     <main className="flex-1 p-6">
       <Outlet />
     </main>
   </div>
 );
 
-export default SuperAdminLayout;
+export default DashboardLayout;

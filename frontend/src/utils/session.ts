@@ -30,3 +30,6 @@ export const clearUser = () => {
   localStorage.removeItem(KEY);
   sessionStorage.removeItem(KEY);
 };
+
+export const homePath = (role: Role) =>
+  role === "super_admin" ? "/super-admin" : role === "sarai" ? "/sarai" : "/dashboard";
