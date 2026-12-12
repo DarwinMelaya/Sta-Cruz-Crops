@@ -3,7 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import supabase from "../../utils/supabaseClient";
 import { homePath, setUser, type AppUser } from "../../utils/session";
-import AuthForm, { inputCls } from "./AuthForm";
+import { LuLock, LuMail } from "react-icons/lu";
+import AuthForm, { Field } from "./AuthForm";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -27,16 +28,16 @@ const Login = () => {
 
   return (
     <AuthForm
-      title="Log in"
-      subtitle="SARAI MIMAROPA"
+      title="Welcome back"
+      subtitle="Log in to SARAI MIMAROPA"
       submitLabel="Log in"
       busy={busy}
       onSubmit={onSubmit}
       footer={<>No account? <Link to="/signup" className="font-semibold text-emerald-700 hover:underline">Register</Link></>}
     >
-      <input className={inputCls} type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
-      <input className={inputCls} type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
-      <label className="flex items-center gap-2 text-sm text-emerald-900">
+      <Field Icon={LuMail} type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+      <Field Icon={LuLock} type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+      <label className="flex items-center gap-2 text-sm text-slate-600">
         <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-4 w-4 accent-emerald-700" />
         Remember me
       </label>

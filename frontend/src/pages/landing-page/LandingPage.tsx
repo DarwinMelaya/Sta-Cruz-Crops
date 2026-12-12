@@ -7,8 +7,7 @@ import { EASE_MOVE, EASE_OUT } from "../../lib/ease";
 import { usePublicDatasets } from "../../hooks/useParcelDatasets";
 import { ACCENT } from "../../lib/farmStyle";
 import { LuMap, LuSatellite, LuArrowLeftRight, LuSearch, LuPenTool } from "react-icons/lu";
-import dostLogo from "../../data/stacruz/Pic/DOST.png";
-import cityLogo from "../../data/stacruz/Pic/Sta_Cruz_Logo.png";
+import { SARAI_LOGO } from "../../lib/brand";
 
 const MLink = motion.create(Link);
 
@@ -80,49 +79,48 @@ const LandingPage = () => {
         <div className="px-3 pt-3">
         <SiteNav
           links={NAV_LINKS}
-          right={<MLink to="/dashboard" whileTap={{ scale: 0.97 }} transition={{ duration: 0.08 }} className="shrink-0 whitespace-nowrap rounded-full bg-white px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 sm:px-5">Open map</MLink>}
+          right={<MLink to="/dashboard" whileTap={{ scale: 0.97 }} transition={{ duration: 0.08 }} className="shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold text-white hover:opacity-90 sm:px-5" style={{ background: ACCENT }}>Open map</MLink>}
         />
         </div>
       </header>
 
-      <section id="top" className="text-white" style={{ background: "linear-gradient(90deg, rgba(10,25,15,.95), rgba(10,25,15,.65)), radial-gradient(circle at 80% 30%, #2f6b3f, #0a190f)" }}>
+      <section id="top" className="hero-bg text-slate-900">
         <motion.div
-          className="mx-auto max-w-6xl px-4 pb-14 pt-28 sm:pb-20 sm:pt-32 md:pb-28 md:pt-40"
+          className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-14 pt-28 sm:pb-20 sm:pt-32 md:grid-cols-[1.15fr_.85fr] md:pb-28 md:pt-40"
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: EASE_OUT }}
         >
-          <div className="mb-5 flex items-center gap-3">
-            <img src={dostLogo} alt="DOST" className="h-16 w-16 rounded-full bg-white object-contain p-0.5 sm:h-20 sm:w-20" />
-            <img src={cityLogo} alt="Municipality of Sta. Cruz, Marinduque" className="h-16 w-16 rounded-full bg-white object-contain p-0.5 sm:h-20 sm:w-20" />
-          </div>
-          <p className="mb-4 text-xs font-bold uppercase tracking-widest text-emerald-300">MIMAROPA · DOST · Crop monitoring</p>
+          <div>
+          <p className="mb-4 text-xs font-bold uppercase tracking-widest text-emerald-700">MIMAROPA · DOST · Crop monitoring</p>
           <h1 className="max-w-3xl text-3xl font-extrabold leading-tight sm:text-4xl md:text-6xl">Healthier fields for MIMAROPA</h1>
-          <p className="mt-5 max-w-xl text-lg text-slate-200">
+          <p className="mt-5 max-w-xl text-lg text-slate-600">
             Farm parcel records and Sentinel-2 vegetation imagery, combined to track crop condition across MIMAROPA season after season.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <MLink to="/dashboard" whileTap={{ scale: 0.97 }} transition={{ duration: 0.08 }} className="rounded-lg px-6 py-3 font-semibold text-white hover:opacity-90" style={{ background: ACCENT }}>View crop conditions</MLink>
-            <a href="#about" className="rounded-lg border border-white/50 px-6 py-3 font-semibold hover:bg-white/10">About the project</a>
+            <a href="#about" className="rounded-lg border border-slate-300 px-6 py-3 font-semibold text-slate-800 hover:bg-white">About the project</a>
           </div>
           <p className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
-            <span className="text-xs font-bold uppercase tracking-widest text-slate-400">Jump to</span>
-            {[["Coverage", "#coverage"], ["Tools", "#tools"], ["FAQ", "#faq"]].map(([l, h]) => <a key={h} href={h} className="underline decoration-white/40 underline-offset-4 hover:decoration-white">{l}</a>)}
+            <span className="text-xs font-bold uppercase tracking-widest text-slate-500">Jump to</span>
+            {[["Coverage", "#coverage"], ["Tools", "#tools"], ["FAQ", "#faq"]].map(([l, h]) => <a key={h} href={h} className="underline decoration-slate-400 underline-offset-4 hover:decoration-slate-700">{l}</a>)}
           </p>
-          <form onSubmit={search} className="mt-8 flex w-full max-w-xl overflow-hidden rounded-lg bg-white shadow-lg">
+          <form onSubmit={search} className="mt-8 flex w-full max-w-xl overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search farm ID or owner…" className="min-w-0 flex-1 px-4 py-3 text-slate-800 outline-none" />
             <button className="px-6 font-semibold text-white hover:opacity-90" style={{ background: ACCENT }}>Search</button>
           </form>
           {list.length > 0 && (
             <div className="mt-8">
-              <p className="mb-2 text-xs font-bold uppercase tracking-widest text-slate-400">Municipalities covered</p>
+              <p className="mb-2 text-xs font-bold uppercase tracking-widest text-slate-500">Municipalities covered</p>
               <div className="flex flex-wrap gap-2">
                 {list.map((d) => (
-                  <Link key={d.id} to="/dashboard" className="rounded-full border border-white/25 bg-white/10 px-4 py-1.5 text-sm font-medium hover:bg-white/20">{d.municipality}</Link>
+                  <Link key={d.id} to="/dashboard" className="rounded-full border border-emerald-900/15 bg-white px-4 py-1.5 text-sm font-medium text-emerald-900 hover:bg-emerald-50">{d.municipality}</Link>
                 ))}
               </div>
             </div>
           )}
+          </div>
+          <img src={SARAI_LOGO} alt="Project SARAI CeNTRO" className="order-first mx-auto aspect-[8/5] w-56 object-cover sm:w-72 md:order-last md:w-full md:max-w-md" />
         </motion.div>
       </section>
 

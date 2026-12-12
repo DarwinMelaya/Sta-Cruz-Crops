@@ -2,6 +2,7 @@ import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import type { IconType } from "react-icons";
 import { LuLogOut } from "react-icons/lu";
+import ThemeToggle from "../../ThemeToggle";
 import LogoutConfirmModal from "../../modal/super-admin/LogoutConfirmModal";
 import supabase from "../../../utils/supabaseClient";
 import { clearUser, getUser } from "../../../utils/session";
@@ -38,6 +39,7 @@ const AppSidebar = ({ label, links }: { label: string; links: SidebarLink[] }) =
           </NavLink>
         ))}
       </nav>
+      <ThemeToggle className="mb-1 text-white hover:bg-white/10" />
       <button onClick={() => setConfirming(true)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold hover:bg-white/10">
         <LuLogOut aria-hidden /> Log out
       </button>
