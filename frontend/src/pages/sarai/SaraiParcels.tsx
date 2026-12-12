@@ -1,39 +1,25 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import toast from "react-hot-toast";
-import supabase from "../../utils/supabaseClient";
+import { LuDatabase, LuMap, LuPlus, LuRefreshCw } from "react-icons/lu";
 import { getUser } from "../../utils/session";
 import AddParcel from "../../components/modal/sarai/AddParcel";
 import ViewParcelMap from "../../components/modal/sarai/ViewParcelMap";
+import { Reveal } from "../../components/motion/Reveal";
 import { downloadDataset, saveStats } from "../../lib/parcelApi";
 import { loadDatasetGeo } from "../../lib/datasetGeo";
 import { computeStats } from "../../lib/datasetStats";
-
-interface DatasetRow {
-  id: string;
-  municipality: string;
-  uploaded_by: string | null;
-  created_at: string;
-  files: number;
-  size_bytes: number;
-  parcels: number | null;
-  area_ha: number | null;
-}
+import { useSaraiDatasets, type DatasetRow } from "../../hooks/useParcelDatasets";
 
 const mb = (n: number) => `${(n / 1024 / 1024).toFixed(2)} MB`;
+const th = "px-4 py-3 text-xs font-bold uppercase tracking-wide";
 
 const SaraiParcels = () => {
   const token = getUser()?.token;
+  const { rows, loaded, load } = useSaraiDatasets();
   const [adding, setAdding] = useState(false);
   const [viewing, setViewing] = useState<DatasetRow | null>(null);
   const closeView = useCallback(() => setViewing(null), []);
   const [computing, setComputing] = useState<string | null>(null);
-  const [rows, setRows] = useState<DatasetRow[]>([]);
-
-  const load = useCallback(async () => {
-    const { data, error } = await supabase.rpc("list_parcel_datasets", { p_token: token });
-    if (error) return toast.error(error.message);
-    setRows(data as DatasetRow[]);
-  }, [token]);
 
   const computeFor = async (id: string) => {
     setComputing(id);
@@ -47,45 +33,82 @@ const SaraiParcels = () => {
     }
   };
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    load();
-  }, [load]);
+  const parcels = rows.reduce((s, r) => s + (r.parcels ?? 0), 0);
+  const area = rows.reduce((s, r) => s + Number(r.area_ha ?? 0), 0);
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-extrabold text-emerald-900">Parcels</h1>
-        <button onClick={() => setAdding(true)} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Add parcel</button>
+    <div className="mx-auto max-w-6xl space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold text-emerald-900">Parcels</h1>
+          <p className="mt-1 text-sm text-slate-500">Municipality shapefile sets uploaded by SARAI staff.</p>
+        </div>
+        <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-900/20 hover:bg-emerald-800 active:scale-[0.98]">
+          <LuPlus aria-hidden /> Add parcel
+        </button>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl bg-white shadow">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-emerald-50 text-emerald-900">
-            <tr><th className="px-4 py-2">Municipality</th><th className="px-4 py-2">Files</th><th className="px-4 py-2">Parcels</th><th className="px-4 py-2">Area (ha)</th><th className="px-4 py-2">Size</th><th className="px-4 py-2">Uploaded by</th><th className="px-4 py-2">Date</th><th className="px-4 py-2"><span className="sr-only">Actions</span></th></tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id} className="border-t border-emerald-900/10">
-                <td className="px-4 py-2">{r.municipality}</td>
-                <td className="px-4 py-2">{r.files}</td>
-                <td className="px-4 py-2">
-                  {r.parcels === null
-                    ? <button onClick={() => computeFor(r.id)} disabled={computing !== null} className="font-semibold text-emerald-700 hover:underline disabled:opacity-50">{computing === r.id ? "Computing…" : "Compute stats"}</button>
-                    : r.parcels.toLocaleString()}
-                </td>
-                <td className="px-4 py-2">{r.area_ha === null ? "—" : Number(r.area_ha).toLocaleString()}</td>
-                <td className="px-4 py-2">{mb(r.size_bytes)}</td>
-                <td className="px-4 py-2">{r.uploaded_by ?? "—"}</td>
-                <td className="px-4 py-2">{new Date(r.created_at).toLocaleDateString()}</td>
-                <td className="px-4 py-2 text-right">
-                  <button onClick={() => setViewing(r)} className="font-semibold text-emerald-700 hover:underline">View map</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="flex flex-wrap gap-3 text-sm">
+        {[[`${rows.length}`, "datasets"], [parcels.toLocaleString(), "parcels"], [area.toLocaleString(undefined, { maximumFractionDigits: 1 }), "hectares"]].map(([v, l]) => (
+          <span key={l} className="rounded-full border border-slate-200 bg-white px-4 py-1.5 text-slate-500"><b className="tabular-nums text-slate-900">{v}</b> {l}</span>
+        ))}
       </div>
+
+      <Reveal>
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-emerald-50 text-emerald-900">
+              <tr>
+                <th className={th}>Municipality</th><th className={th}>Status</th><th className={th}>Parcels</th><th className={th}>Area (ha)</th>
+                <th className={th}>Files</th><th className={th}>Uploaded</th><th className={th}><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {rows.map((r) => (
+                <tr key={r.id} className="hover:bg-slate-50">
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-50 font-bold text-emerald-700">{r.municipality.charAt(0)}</span>
+                      <span className="font-semibold text-slate-900">{r.municipality}</span>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    {r.parcels === null
+                      ? <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">Needs stats</span>
+                      : <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">Ready</span>}
+                  </td>
+                  <td className="px-4 py-3 tabular-nums">{r.parcels === null ? "—" : r.parcels.toLocaleString()}</td>
+                  <td className="px-4 py-3 tabular-nums">{r.area_ha === null ? "—" : Number(r.area_ha).toLocaleString()}</td>
+                  <td className="px-4 py-3 text-slate-500">{r.files} · {mb(r.size_bytes)}</td>
+                  <td className="px-4 py-3 text-slate-500"><div>{new Date(r.created_at).toLocaleDateString()}</div><div className="text-xs">{r.uploaded_by ?? "—"}</div></td>
+                  <td className="px-4 py-3">
+                    <div className="flex justify-end gap-2">
+                      {r.parcels === null && (
+                        <button onClick={() => computeFor(r.id)} disabled={computing !== null} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-emerald-50 disabled:opacity-50">
+                          <LuRefreshCw aria-hidden className={computing === r.id ? "animate-spin" : ""} />{computing === r.id ? "Computing…" : "Compute stats"}
+                        </button>
+                      )}
+                      <button onClick={() => setViewing(r)} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800">
+                        <LuMap aria-hidden /> View map
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {rows.length === 0 && (
+            <div className="flex flex-col items-center gap-3 px-4 py-16 text-center">
+              <span className="grid h-14 w-14 place-items-center rounded-2xl bg-emerald-50 text-3xl text-emerald-700"><LuDatabase aria-hidden /></span>
+              <p className="font-semibold text-slate-900">{loaded ? "No parcel datasets yet" : "Loading datasets…"}</p>
+              {loaded && <>
+                <p className="max-w-sm text-sm text-slate-500">Upload a municipality's shapefile set (Brgys and Crops layers) and it will appear on the public map.</p>
+                <button onClick={() => setAdding(true)} className="mt-1 inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-800"><LuPlus aria-hidden /> Add parcel</button>
+              </>}
+            </div>
+          )}
+        </div>
+      </Reveal>
 
       {viewing && <ViewParcelMap id={viewing.id} municipality={viewing.municipality} onClose={closeView} />}
       {adding && <AddParcel onClose={() => setAdding(false)} onAdded={load} />}

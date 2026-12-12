@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import supabase from "../utils/supabaseClient";
+import { getUser } from "../utils/session";
 import type { DatasetGeo } from "../lib/datasetGeo";
 import { loadDatasetGeoInWorker } from "../lib/datasetLoader";
 import { downloadDataset } from "../lib/parcelApi";
@@ -54,4 +55,36 @@ export const useParcelDatasets = () => {
   }, [shown]);
 
   return { list, shown, loading, toggle };
+};
+
+export interface DatasetRow {
+  id: string;
+  municipality: string;
+  uploaded_by: string | null;
+  created_at: string;
+  files: number;
+  size_bytes: number;
+  parcels: number | null;
+  area_ha: number | null;
+}
+
+// Every dataset SARAI has uploaded (including ones without computed stats). `load` refreshes the list.
+export const useSaraiDatasets = () => {
+  const token = getUser()?.token;
+  const [rows, setRows] = useState<DatasetRow[]>([]);
+  const [loaded, setLoaded] = useState(false);
+
+  const load = useCallback(async () => {
+    const { data, error } = await supabase.rpc("list_parcel_datasets", { p_token: token });
+    if (error) toast.error(error.message);
+    else setRows(data as DatasetRow[]);
+    setLoaded(true);
+  }, [token]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+  }, [load]);
+
+  return { rows, loaded, load };
 };

@@ -48,3 +48,7 @@ body { background: #fff; color: #1e293b; }
 .dark .text-slate-500, .dark .text-slate-400 { color: #8a9a90; }
 .dark .text-emerald-700, .dark .text-emerald-600 { color: #4ade80; }
 .dark .text-red-600, .dark .text-red-700, .dark .hover\:text-red-700:hover { color: #f87171; }
+.dark .bg-emerald-100 { background-color: #1d3a29; }
+.dark .bg-amber-50, .dark .bg-amber-100, .dark .hover\:bg-amber-100:hover { background-color: #2d2410; }
+.dark .border-amber-300 { border-color: #6b5415; }
+.dark .text-amber-900, .dark .text-amber-800 { color: #fcd34d; }

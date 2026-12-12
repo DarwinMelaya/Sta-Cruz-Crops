@@ -40,14 +40,14 @@ export const Donut = ({ data, unit }: { data: Slice[]; unit: string }) => {
   );
 };
 
-export const HBars = ({ data, unit }: { data: { label: string; value: number }[]; unit: string }) => {
+export const HBars = ({ data, unit, digits = 1 }: { data: { label: string; value: number }[]; unit: string; digits?: number }) => {
   const max = Math.max(...data.map((d) => d.value), 0);
   if (!data.length) return <p className="text-xs text-slate-500">No data</p>;
   return (
     <ul className="space-y-1.5 text-xs">
       {data.map((d) => (
         <li key={d.label}>
-          <div className="flex justify-between"><span className="truncate pr-2">{d.label}</span><span className="text-slate-500">{d.value.toFixed(1)} {unit}</span></div>
+          <div className="flex justify-between"><span className="truncate pr-2">{d.label}</span><span className="text-slate-500">{d.value.toLocaleString(undefined, { maximumFractionDigits: digits })} {unit}</span></div>
           <div className="mt-0.5 h-2 rounded bg-slate-100"><motion.div className="h-2 origin-left rounded" style={{ width: `${max ? (d.value / max) * 100 : 0}%`, background: ACCENT }} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.3, ease: EASE_OUT }} /></div>
         </li>
       ))}
@@ -64,6 +64,22 @@ export const Histogram = ({ bins }: { bins: { label: string; count: number }[] }
           <span className="text-[10px] text-slate-500">{b.count}</span>
           <motion.div className="w-full origin-bottom rounded-t" style={{ height: `${(b.count / max) * 64}px`, minHeight: b.count ? 2 : 0, background: ACCENT }} initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: 0.3, ease: EASE_OUT }} />
           <span className="text-[9px] leading-none text-slate-500">{b.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+// Vertical bars with a value above and a label below. Plain counts, e.g. uploads per month.
+export const Columns = ({ data, unit }: { data: { label: string; value: number }[]; unit: string }) => {
+  const max = Math.max(...data.map((d) => d.value), 1);
+  return (
+    <div className="flex h-40 items-end gap-3">
+      {data.map((d) => (
+        <div key={d.label} className="flex flex-1 flex-col items-center justify-end gap-1.5" title={`${d.label}: ${d.value} ${unit}`}>
+          <span className="text-xs font-semibold text-slate-600">{d.value}</span>
+          <motion.div className="w-full origin-bottom rounded-t-lg" style={{ height: `${(d.value / max) * 96}px`, minHeight: d.value ? 4 : 2, background: d.value ? ACCENT : "#cbd5e1" }} initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: 0.4, ease: EASE_OUT }} />
+          <span className="text-[11px] leading-none text-slate-500">{d.label}</span>
         </div>
       ))}
     </div>
