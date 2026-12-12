@@ -8,9 +8,15 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "build:data": "node scripts/build-data.mjs"
+    "build:data": "node scripts/build-data.mjs",
+    "prisma:generate": "prisma generate",
+    "prisma:db-push": "prisma db push",
+    "prisma:db-pull": "prisma db pull",
+    "prisma:studio": "prisma studio"
   },
   "dependencies": {
+    "@prisma/client": "^6.19.3",
+    "@supabase/supabase-js": "^2.120.0",
     "@tailwindcss/vite": "^4.3.2",
     "@turf/area": "^7.5.1",
     "@turf/bbox": "^7.5.1",
@@ -41,6 +47,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.3",
     "globals": "^17.7.0",
+    "prisma": "^6.19.3",
     "proj4": "^2.23.0",
     "shapefile": "^0.6.6",
     "typescript": "~6.0.2",

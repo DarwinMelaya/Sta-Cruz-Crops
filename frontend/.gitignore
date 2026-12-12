@@ -22,3 +22,13 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+/src/generated/prisma
+
+.env
+
+# AI agent tooling
+.agents/
+.claude/
+.cursor/
+.devin/
