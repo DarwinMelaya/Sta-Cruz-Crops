@@ -14,13 +14,14 @@ datasource db {
 // register_user / login_user / logout_user / add_user / list_users.
 // Do not `prisma db push` blindly: it may drop that index. Rows are accessed via the RPC functions, not the anon key.
 model AppUser {
-  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  fullName     String       @map("full_name")
+  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fullName     String          @map("full_name")
   email        String
-  passwordHash String       @map("password_hash")
-  role         String       @default("user")
-  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  passwordHash String          @map("password_hash")
+  role         String          @default("user")
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   sessions     AppSession[]
+  datasets     ParcelDataset[]
 
   @@map("app_users")
 }
@@ -33,4 +34,29 @@ model AppSession {
   user      AppUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("app_sessions")
+}
+
+// Parcel shapefile sets uploaded by SARAI. RLS on, no policies; access only via
+// add_parcel_dataset / list_parcel_datasets. DB also enforces layer/ext CHECKs and the required-file rule.
+model ParcelDataset {
+  id           String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  municipality String
+  uploadedBy   String?             @map("uploaded_by") @db.Uuid
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  uploader     AppUser?            @relation(fields: [uploadedBy], references: [id], onDelete: SetNull)
+  files        ParcelDatasetFile[]
+
+  @@map("parcel_datasets")
+}
+
+// layer: Brgys | Crops. ext: shp | shx | dbf | prj | cpg | qmd.
+model ParcelDatasetFile {
+  datasetId String        @map("dataset_id") @db.Uuid
+  layer     String
+  ext       String
+  content   Bytes
+  dataset   ParcelDataset @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+
+  @@id([datasetId, layer, ext])
+  @@map("parcel_dataset_files")
 }
