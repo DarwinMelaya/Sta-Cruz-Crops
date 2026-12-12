@@ -6,7 +6,9 @@ import ModalShell from "../ModalShell";
 import {
   ALL_EXT, LAYERS, REQUIRED_EXT, analyse, classify, isShapefile, keyOf, type PickedFile,
 } from "../../../lib/shapefileSet";
-import { uploadDataset } from "../../../lib/parcelApi";
+import { saveStats, uploadDataset } from "../../../lib/parcelApi";
+import { loadDatasetGeo } from "../../../lib/datasetGeo";
+import { computeStats } from "../../../lib/datasetStats";
 
 interface Props {
   onClose: () => void;
@@ -37,7 +39,16 @@ const AddParcel = ({ onClose, onAdded }: Props) => {
       for (const p of picked.values()) {
         if (p.ext === "shp" && !(await isShapefile(p.file))) throw new Error(`${p.file.name} is not a valid .shp file`);
       }
-      await uploadDataset(getUser()?.token, municipality, [...picked.values()], (done, total) => setProgress(`${done}/${total}`));
+      const token = getUser()?.token;
+      const id = await uploadDataset(token, municipality, [...picked.values()], (done, total) => setProgress(`${done}/${total}`));
+      try {
+        setProgress("stats");
+        const needed = [...picked.values()].filter((p) => ["shp", "dbf", "prj"].includes(p.ext));
+        const files = await Promise.all(needed.map(async (p) => ({ layer: p.layer, ext: p.ext, bytes: new Uint8Array(await p.file.arrayBuffer()) })));
+        await saveStats(token, id, computeStats(await loadDatasetGeo(files)));
+      } catch (err) {
+        toast.error(`Uploaded, but summary numbers failed: ${err instanceof Error ? err.message : "unknown error"}. Use "Compute stats" in the list.`);
+      }
       toast.success(`${municipality} dataset uploaded.`);
       onAdded();
       onClose();
@@ -96,7 +107,7 @@ const AddParcel = ({ onClose, onAdded }: Props) => {
 
         <div className="flex gap-2">
           <button onClick={upload} disabled={!complete || busy} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">
-            {busy ? `Uploading ${progress}…` : "Upload set"}
+            {busy ? (progress === "stats" ? "Computing stats…" : `Uploading ${progress}…`) : "Upload set"}
           </button>
           <button onClick={() => setPicked(new Map())} disabled={busy || picked.size === 0} className="rounded-lg px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 disabled:opacity-50">
             Clear

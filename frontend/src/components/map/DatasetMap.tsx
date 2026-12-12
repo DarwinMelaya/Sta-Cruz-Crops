@@ -1,11 +1,11 @@
-import { useEffect } from "react";
-import { GeoJSON, LayersControl, MapContainer, TileLayer, useMap } from "react-leaflet";
-import type { Layer } from "leaflet";
+import { useEffect, useMemo } from "react";
+import { GeoJSON, LayersControl, MapContainer, TileLayer, useMap, type GeoJSONProps } from "react-leaflet";
+import { canvas, type Canvas, type Layer, type LeafletMouseEvent } from "leaflet";
 import bbox from "@turf/bbox";
 import { labelOf, type DatasetGeo, type Props } from "../../lib/datasetGeo";
 import "leaflet/dist/leaflet.css";
 
-const FitTo = ({ geo }: { geo: DatasetGeo }) => {
+export const FitTo = ({ geo }: { geo: DatasetGeo }) => {
   const map = useMap();
   useEffect(() => {
     const [w, s, e, n] = bbox(geo.brgys.features.length ? geo.brgys : geo.crops);
@@ -15,13 +15,37 @@ const FitTo = ({ geo }: { geo: DatasetGeo }) => {
 };
 
 // Tooltip text goes in as a DOM node, never HTML: attribute values come from uploaded files.
+// Built on first hover only: thousands of parcels would otherwise each create a tooltip up front.
 const tip = (f: { properties: Props }, layer: Layer) => {
-  const el = document.createElement("span");
-  el.textContent = labelOf(f.properties ?? {});
-  layer.bindTooltip(el, { sticky: true });
+  layer.once("mouseover", (e: LeafletMouseEvent) => {
+    const el = document.createElement("span");
+    el.textContent = labelOf(f.properties ?? {});
+    layer.bindTooltip(el, { sticky: true }).openTooltip(e.latlng);
+  });
 };
 
-const DatasetMap = ({ geo }: { geo: DatasetGeo }) => (
+// react-leaflet hands all props to L.geoJSON as options, but its types leave out Leaflet's per-layer `renderer`.
+const onCanvas = (renderer: Canvas) => ({ renderer }) as unknown as Partial<GeoJSONProps>;
+
+const CROPS_STYLE = { color: "#22c55e", weight: 1, fillColor: "#22c55e", fillOpacity: 0.3 };
+const BRGYS_STYLE = { color: "#facc15", weight: 2, fillOpacity: 0 };
+
+// Crops + barangay outlines of one uploaded dataset, for use inside any react-leaflet map.
+// Drawn on a canvas (same look as SVG): tens of thousands of parcels are too many DOM nodes.
+export const DatasetLayers = ({ geo, fit }: { geo: DatasetGeo; fit?: boolean }) => {
+  const renderer = useMemo(() => canvas({ padding: 0.5 }), []);
+  return (
+    <>
+      <GeoJSON data={geo.crops} style={CROPS_STYLE} {...onCanvas(renderer)} onEachFeature={tip} />
+      <GeoJSON data={geo.brgys} style={BRGYS_STYLE} {...onCanvas(renderer)} onEachFeature={tip} />
+      {fit && <FitTo geo={geo} />}
+    </>
+  );
+};
+
+const DatasetMap = ({ geo }: { geo: DatasetGeo }) => {
+  const renderer = useMemo(() => canvas({ padding: 0.5 }), []);
+  return (
   <MapContainer center={[12.9, 121.4]} zoom={8} maxZoom={20} preferCanvas className="h-full w-full">
     <TileLayer
       attribution="Tiles &copy; Esri, Maxar, Earthstar Geographics"
@@ -31,14 +55,15 @@ const DatasetMap = ({ geo }: { geo: DatasetGeo }) => (
     />
     <LayersControl position="topright">
       <LayersControl.Overlay checked name="Crops">
-        <GeoJSON data={geo.crops} style={{ color: "#22c55e", weight: 1, fillColor: "#22c55e", fillOpacity: 0.3 }} onEachFeature={tip} />
+        <GeoJSON data={geo.crops} style={CROPS_STYLE} {...onCanvas(renderer)} onEachFeature={tip} />
       </LayersControl.Overlay>
       <LayersControl.Overlay checked name="Barangays">
-        <GeoJSON data={geo.brgys} style={{ color: "#facc15", weight: 2, fillOpacity: 0 }} onEachFeature={tip} />
+        <GeoJSON data={geo.brgys} style={BRGYS_STYLE} {...onCanvas(renderer)} onEachFeature={tip} />
       </LayersControl.Overlay>
     </LayersControl>
     <FitTo geo={geo} />
   </MapContainer>
-);
+  );
+};
 
 export default DatasetMap;

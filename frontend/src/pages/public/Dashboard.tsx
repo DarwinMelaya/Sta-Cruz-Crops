@@ -3,6 +3,7 @@ import { MotionConfig, motion } from "motion/react";
 import { EASE_OUT } from "../../lib/ease";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useFarmData } from "../../hooks/useFarmData";
+import { useParcelDatasets } from "../../hooks/useParcelDatasets";
 import { farmNdvi, loadRaster, ndviClass, NDVI_GRADIENT, type Raster } from "../../lib/ndvi";
 import type { Farm, FarmCollection, Scene } from "../../types/farm";
 import { ACCENT, CLASS_COLORS, NO_DATA, classColor } from "../../lib/farmStyle";
@@ -36,6 +37,7 @@ const Dashboard = () => {
   const navigate = useNavigate();
   const [sheetOpen, setSheetOpen] = useState(false);
   const { farms, imagery, error } = useFarmData();
+  const uploaded = useParcelDatasets();
 
   const [params] = useSearchParams();
   const [query, setQuery] = useState(params.get("q") ?? "");
@@ -301,6 +303,18 @@ const Dashboard = () => {
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={showImagery} onChange={(e) => setShowImagery(e.target.checked)} /> {imagery.area} NDVI imagery
             </label>
+            {uploaded.list.length > 0 && (
+              <fieldset className="space-y-1 border-t border-slate-100 pt-2">
+                <legend className="text-xs font-semibold text-slate-600">Uploaded parcel datasets</legend>
+                {uploaded.list.map((d) => (
+                  <label key={d.id} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={!!uploaded.shown[d.id]} disabled={uploaded.loading.includes(d.id)} onChange={() => uploaded.toggle(d.id)} />
+                    {d.municipality}{uploaded.loading.includes(d.id) && <span className="text-xs text-slate-500">Loading…</span>}
+                  </label>
+                ))}
+                <p className="text-[10px] text-slate-400">Green: crop parcels · yellow: barangay boundaries. Shown on the 2D map only.</p>
+              </fieldset>
+            )}
           </section>
 
           <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
@@ -392,7 +406,7 @@ const Dashboard = () => {
         <main className="relative isolate mx-3 mb-3 min-h-0 flex-1 overflow-hidden rounded-2xl border border-slate-200 md:ml-3">
           {view3d
             ? <FarmMap3D farms={filtered} selected={selected} onSelect={selectFarm} showFarms={showFarms} />
-            : <FarmMap farms={filtered} selected={selected} onSelect={selectFarm} showFarms={showFarms} before={before} after={after} split={split} opacity={opacity} />}
+            : <FarmMap farms={filtered} selected={selected} onSelect={selectFarm} showFarms={showFarms} before={before} after={after} split={split} opacity={opacity} datasets={Object.entries(uploaded.shown).map(([id, geo]) => ({ id, geo }))} />}
           <div className="absolute left-3 top-3 z-[1000] flex overflow-hidden rounded-lg border border-slate-300 bg-white text-xs font-bold shadow md:left-auto md:right-16">
             {([["2D satellite", false], ["3D parcels", true]] as const).map(([name, v]) => (
               <button key={name} aria-pressed={view3d === v} onClick={() => setView3d(v)} className={`px-3 py-2 ${view3d === v ? "text-white" : "text-slate-600 hover:bg-slate-50"}`} style={view3d === v ? { background: ACCENT } : undefined}>{name}</button>

@@ -42,6 +42,10 @@ model ParcelDataset {
   id           String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   municipality String
   complete     Boolean             @default(false)
+  parcels      Int?
+  areaHa       Decimal?            @map("area_ha")
+  barangays    Int?
+  crops        Json? // [{crop, parcels, ha}], computed in the uploader's browser
   uploadedBy   String?             @map("uploaded_by") @db.Uuid
   createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   uploader     AppUser?            @relation(fields: [uploadedBy], references: [id], onDelete: SetNull)

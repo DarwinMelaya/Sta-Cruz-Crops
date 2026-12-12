@@ -4,8 +4,8 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Reveal } from "../../components/motion/Reveal";
 import SiteNav, { type NavLinkDef } from "../../components/layout/SiteNav";
 import { EASE_MOVE, EASE_OUT } from "../../lib/ease";
-import { useFarmData } from "../../hooks/useFarmData";
-import { ACCENT, CLASS_COLORS } from "../../lib/farmStyle";
+import { usePublicDatasets } from "../../hooks/useParcelDatasets";
+import { ACCENT } from "../../lib/farmStyle";
 import { LuMap, LuSatellite, LuArrowLeftRight, LuSearch, LuPenTool } from "react-icons/lu";
 import dostLogo from "../../data/stacruz/Pic/DOST.png";
 import cityLogo from "../../data/stacruz/Pic/Sta_Cruz_Logo.png";
@@ -40,27 +40,33 @@ const FAQ = [
   ["Where does the imagery come from?", "Sentinel-2 satellite scenes, processed into NDVI. The basemap is current Esri imagery and is not dated."],
   ["What does the classification mean?", "Parcels are classed by canopy condition: Dense Rice, Sparse Vegetation or Bare Land."],
   ["Can I filter clouds?", "Cloud-cover metadata is not included in the source files, so cloud filtering is unavailable."],
-  ["How do I update the data?", "Replace the files in public/data and run npm run build:data."],
+  ["How do I update the data?", "SARAI staff log in and upload a municipality's shapefile set (Brgys and Crops layers). It appears on the map once the upload completes."],
 ];
 
 const LandingPage = () => {
-  const { farms, imagery } = useFarmData();
+  const { list, loaded } = usePublicDatasets();
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<number | null>(0);
-  const props = farms?.features.map((f) => f.properties) ?? [];
-  const totalHa = props.reduce((s, p) => s + p.areaHa, 0);
-  const dates = imagery?.scenes.map((s) => s.date) ?? [];
+
+  // Numbers come from the parcel datasets SARAI uploaded; datasets without computed stats count as 0.
+  const sum = (pick: (d: (typeof list)[number]) => number | null) => list.reduce((s, d) => s + (pick(d) ?? 0), 0);
+  const totalHa = sum((d) => d.area_ha === null ? null : Number(d.area_ha));
   const stats = [
-    { label: "Farm parcels", value: farms ? props.length.toLocaleString() : "—" },
-    { label: "Total area (ha)", value: farms ? totalHa.toFixed(1) : "—" },
-    { label: "Satellite scenes", value: imagery ? String(dates.length) : "—" },
-    { label: "Barangays", value: farms ? String(new Set(props.map((p) => p.barangay).filter(Boolean)).size) : "—" },
+    { label: "Municipalities", value: loaded ? String(list.length) : "—" },
+    { label: "Farm parcels", value: loaded ? sum((d) => d.parcels).toLocaleString() : "—" },
+    { label: "Total area (ha)", value: loaded ? totalHa.toLocaleString(undefined, { maximumFractionDigits: 1 }) : "—" },
+    { label: "Barangays", value: loaded ? sum((d) => d.barangays).toLocaleString() : "—" },
   ];
-  const byClass = Object.keys(CLASS_COLORS).map((name) => {
-    const rows = props.filter((p) => p.classification === name);
-    return { name, count: rows.length, ha: rows.reduce((s, p) => s + p.areaHa, 0) };
-  });
+  const cropMap = new Map<string, { crop: string; parcels: number; ha: number }>();
+  for (const d of list) for (const c of d.crops ?? []) {
+    const t = cropMap.get(c.crop) ?? { crop: c.crop, parcels: 0, ha: 0 };
+    t.parcels += c.parcels;
+    t.ha += c.ha;
+    cropMap.set(c.crop, t);
+  }
+  const crops = [...cropMap.values()].sort((a, b) => b.ha - a.ha).slice(0, 6);
+  const cropHa = [...cropMap.values()].reduce((s, c) => s + c.ha, 0);
 
   const search = (e: React.FormEvent) => {
     e.preventDefault();
@@ -107,16 +113,16 @@ const LandingPage = () => {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search farm ID or owner…" className="min-w-0 flex-1 px-4 py-3 text-slate-800 outline-none" />
             <button className="px-6 font-semibold text-white hover:opacity-90" style={{ background: ACCENT }}>Search</button>
           </form>
-          <div className="mt-8">
-            <p className="mb-2 text-xs font-bold uppercase tracking-widest text-slate-400">Crop classes</p>
-            <div className="flex flex-wrap gap-2">
-              {Object.entries(CLASS_COLORS).map(([n, c]) => (
-                <Link key={n} to={`/dashboard?class=${encodeURIComponent(n)}`} className="flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-1.5 text-sm font-medium hover:bg-white/20">
-                  <span className="h-3 w-3 rounded-full" style={{ background: c }} />{n}
-                </Link>
-              ))}
+          {list.length > 0 && (
+            <div className="mt-8">
+              <p className="mb-2 text-xs font-bold uppercase tracking-widest text-slate-400">Municipalities covered</p>
+              <div className="flex flex-wrap gap-2">
+                {list.map((d) => (
+                  <Link key={d.id} to="/dashboard" className="rounded-full border border-white/25 bg-white/10 px-4 py-1.5 text-sm font-medium hover:bg-white/20">{d.municipality}</Link>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </motion.div>
       </section>
 
@@ -170,31 +176,35 @@ const LandingPage = () => {
       </section>
 
       <section id="coverage" className="mx-auto max-w-6xl px-4 py-14 md:py-20">
-        <p className="text-center text-xs font-bold uppercase tracking-widest" style={{ color: ACCENT }}>Crop conditions</p><h2 className="text-center text-3xl font-extrabold text-slate-900">Field condition at a glance</h2>
+        <p className="text-center text-xs font-bold uppercase tracking-widest" style={{ color: ACCENT }}>Coverage</p><h2 className="text-center text-3xl font-extrabold text-slate-900">Crops across the mapped municipalities</h2>
         <p className="mt-2 text-center text-sm text-slate-500">
-          Share of mapped area by classification{dates.length > 0 && ` · imagery ${dates[0]} to ${dates[dates.length - 1]}`}
+          Share of mapped area by crop{list.length > 0 && ` · ${list.map((d) => d.municipality).join(", ")}`}
         </p>
-        <div className="mt-6 grid gap-4 sm:grid-cols-3">
-          {byClass.map((c, i) => (
-            <Reveal key={c.name} delay={i * 0.04}>
-            <Link to={`/dashboard?class=${encodeURIComponent(c.name)}`} className="block h-full rounded-xl border border-slate-200 p-5 transition-shadow hover:shadow-md active:scale-[0.98]">
-              <div className="flex items-center gap-2 font-semibold"><span className="h-3 w-3 rounded-sm" style={{ background: CLASS_COLORS[c.name] }} />{c.name}</div>
-              <div className="mt-2 text-2xl font-extrabold text-slate-900">{c.ha.toFixed(1)} <span className="text-sm font-medium text-slate-500">ha</span></div>
-              <div className="text-sm text-slate-500">{c.count.toLocaleString()} parcels</div>
-              <div className="mt-3 h-2 rounded bg-slate-100">
-                <motion.div
-                  className="h-2 origin-left rounded"
-                  style={{ width: `${totalHa ? (c.ha / totalHa) * 100 : 0}%`, background: CLASS_COLORS[c.name] }}
-                  initial={{ scaleX: 0 }}
-                  whileInView={{ scaleX: 1 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.15 }}
-                />
-              </div>
-            </Link>
-            </Reveal>
-          ))}
-        </div>
+        {crops.length === 0 ? (
+          <p className="mt-6 text-center text-sm text-slate-500">{loaded ? "No parcel data has been uploaded yet." : "Loading…"}</p>
+        ) : (
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {crops.map((c, i) => (
+              <Reveal key={c.crop} delay={i * 0.04}>
+              <Link to="/dashboard" className="block h-full rounded-xl border border-slate-200 p-5 transition-shadow hover:shadow-md active:scale-[0.98]">
+                <div className="flex items-center gap-2 font-semibold"><span className="h-3 w-3 rounded-sm" style={{ background: ACCENT }} />{c.crop}</div>
+                <div className="mt-2 text-2xl font-extrabold text-slate-900">{c.ha.toLocaleString(undefined, { maximumFractionDigits: 1 })} <span className="text-sm font-medium text-slate-500">ha</span></div>
+                <div className="text-sm text-slate-500">{c.parcels.toLocaleString()} parcels</div>
+                <div className="mt-3 h-2 rounded bg-slate-100">
+                  <motion.div
+                    className="h-2 origin-left rounded"
+                    style={{ width: `${cropHa ? (c.ha / cropHa) * 100 : 0}%`, background: ACCENT }}
+                    initial={{ scaleX: 0 }}
+                    whileInView={{ scaleX: 1 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.15 }}
+                  />
+                </div>
+              </Link>
+              </Reveal>
+            ))}
+          </div>
+        )}
       </section>
 
       <section id="faq" className="bg-[#f3f6f1] py-14 md:py-20">

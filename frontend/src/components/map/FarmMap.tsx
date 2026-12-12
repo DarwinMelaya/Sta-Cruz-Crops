@@ -5,6 +5,8 @@ import type { Farm, FarmCollection } from "../../types/farm";
 import type { Raster } from "../../lib/ndvi";
 import { SELECTED, classColor } from "../../lib/farmStyle";
 import NdviLayers from "./NdviLayers";
+import { DatasetLayers } from "./DatasetMap";
+import type { DatasetGeo } from "../../lib/datasetGeo";
 import "leaflet/dist/leaflet.css";
 
 
@@ -17,6 +19,7 @@ interface Props {
   after: Raster | null;
   split: number;
   opacity: number;
+  datasets?: { id: string; geo: DatasetGeo }[];
 }
 
 function FitTo({ farms, selected }: { farms: FarmCollection; selected: Farm | null }) {
@@ -32,7 +35,7 @@ function FitTo({ farms, selected }: { farms: FarmCollection; selected: Farm | nu
   return null;
 }
 
-export default function FarmMap({ farms, selected, onSelect, showFarms, before, after, split, opacity }: Props) {
+export default function FarmMap({ farms, selected, onSelect, showFarms, before, after, split, opacity, datasets = [] }: Props) {
   const selectedId = selected?.properties.uid;
   // Remount GeoJSON when the visible set or selection changes so styles/handlers refresh.
   const key = useMemo(() => `${farms.features.length}-${farms.features[0]?.properties.uid}-${farms.features.map((f) => f.properties.classification[0]).join("")}-${selectedId}`, [farms, selectedId]);
@@ -81,6 +84,7 @@ export default function FarmMap({ farms, selected, onSelect, showFarms, before, 
           }}
         />
       )}
+      {datasets.map((d) => <DatasetLayers key={d.id} geo={d.geo} fit />)}
       <FitTo farms={farms} selected={selected} />
     </MapContainer>
   );

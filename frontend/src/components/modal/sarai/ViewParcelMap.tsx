@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { LuX } from "react-icons/lu";
-import { getUser } from "../../../utils/session";
-import { loadDatasetGeo, type DatasetGeo } from "../../../lib/datasetGeo";
+import type { DatasetGeo } from "../../../lib/datasetGeo";
+import { loadDatasetGeoInWorker } from "../../../lib/datasetLoader";
 import { downloadDataset } from "../../../lib/parcelApi";
 import DatasetMap from "../../map/DatasetMap";
 import ModalShell from "../ModalShell";
@@ -20,7 +20,7 @@ const ViewParcelMap = ({ id, municipality, onClose }: Props) => {
     let live = true;
     (async () => {
       try {
-        const parsed = await loadDatasetGeo(await downloadDataset(getUser()?.token, id));
+        const parsed = await loadDatasetGeoInWorker(await downloadDataset(id));
         if (live) setGeo(parsed);
       } catch (err) {
         if (!live) return;

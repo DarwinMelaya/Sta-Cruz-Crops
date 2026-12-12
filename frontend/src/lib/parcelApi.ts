@@ -1,12 +1,14 @@
 import supabase from "../utils/supabaseClient";
 import { toBase64, type PickedFile } from "./shapefileSet";
 import type { StoredFile } from "./datasetGeo";
+import type { DatasetStats } from "./datasetStats";
 
 // The database cancels statements after 3s, so every file travels in small chunks.
 const CHUNK = 1024 * 1024;
 const PARALLEL = 3;
+const DOWNLOAD_PARALLEL = 6;
 
-const run = async <T,>(items: T[], fn: (item: T) => Promise<void>) => {
+const run = async <T,>(items: T[], fn: (item: T) => Promise<void>, parallel = PARALLEL) => {
   let next = 0;
   let failed = false;
   const worker = async () => {
@@ -15,7 +17,7 @@ const run = async <T,>(items: T[], fn: (item: T) => Promise<void>) => {
       try { await fn(item); } catch (e) { failed = true; throw e; }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(PARALLEL, items.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(parallel, items.length) }, worker));
 };
 
 const call = async <T,>(fn: string, args: Record<string, unknown>) => {
@@ -29,7 +31,7 @@ export const uploadDataset = async (
   municipality: string,
   files: PickedFile[],
   onProgress: (done: number, total: number) => void,
-) => {
+) : Promise<string> => {
   const id = await call<string>("start_parcel_dataset", { p_token: token, p_municipality: municipality });
   const jobs = files.flatMap((p) =>
     Array.from({ length: Math.max(1, Math.ceil(p.file.size / CHUNK)) }, (_, seq) => ({ p, seq })),
@@ -48,21 +50,27 @@ export const uploadDataset = async (
     onProgress(++done, jobs.length);
   });
   await call("finish_parcel_dataset", { p_token: token, p_dataset: id });
+  return id;
 };
 
-const fromBase64 = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+export const saveStats = (token: string | undefined, id: string, s: DatasetStats) =>
+  call("set_parcel_stats", { p_token: token, p_id: id, p_parcels: s.parcels, p_area_ha: s.areaHa, p_barangays: s.barangays, p_crops: s.crops });
+
+// Native decoder: far faster than a per-character loop on megabytes of data.
+const fromBase64 = async (b64: string) =>
+  new Uint8Array(await (await fetch(`data:application/octet-stream;base64,${b64}`)).arrayBuffer());
 
 // Downloads the .shp/.dbf/.prj of a dataset, chunk by chunk, and joins the chunks back into files.
-export const downloadDataset = async (token: string | undefined, id: string): Promise<StoredFile[]> => {
-  const parts = await call<{ layer: string; ext: string; seq: number }[]>("list_parcel_chunks", { p_token: token, p_id: id });
+export const downloadDataset = async (id: string): Promise<StoredFile[]> => {
+  const parts = await call<{ layer: string; ext: string; seq: number }[]>("list_parcel_chunks", { p_id: id });
   const bytes = new Map<string, Uint8Array[]>();
   await run(parts, async ({ layer, ext, seq }) => {
-    const b64 = await call<string>("get_parcel_chunk", { p_token: token, p_id: id, p_layer: layer, p_ext: ext, p_seq: seq });
+    const b64 = await call<string>("get_parcel_chunk", { p_id: id, p_layer: layer, p_ext: ext, p_seq: seq });
     const key = `${layer}.${ext}`;
     const list = bytes.get(key) ?? [];
-    list[seq] = fromBase64(b64);
+    list[seq] = await fromBase64(b64);
     bytes.set(key, list);
-  });
+  }, DOWNLOAD_PARALLEL);
   return [...bytes].map(([key, chunks]) => {
     const [layer, ext] = key.split(".");
     const out = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
