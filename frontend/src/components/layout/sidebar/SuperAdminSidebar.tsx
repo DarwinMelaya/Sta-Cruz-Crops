@@ -17,7 +17,7 @@ const SuperAdminSidebar = () => {
 
   return (
     <aside className="flex w-60 shrink-0 flex-col bg-emerald-900 p-4 text-white">
-      <p className="mb-6 text-lg font-extrabold">Sta. Cruz <span className="text-emerald-200">CropWatch</span></p>
+      <p className="mb-6 text-lg font-extrabold">SARAI <span className="text-emerald-200">MIMAROPA</span></p>
       <nav aria-label="Super admin" className="flex flex-1 flex-col gap-1">
         {links.map(({ to, label, Icon, end }) => (
           <NavLink

@@ -148,7 +148,7 @@ export async function buildReportLayout(o: ReportOptions): Promise<ReportLayout>
   ctx.fillStyle = GREEN; ctx.fillRect(0, H - FOOT, W, FOOT);
   add("footer", "Footer", 0, H - FOOT, W, FOOT);
   text(fld("footer", "left", "Left text", `${title}  |  Sentinel-2 NDVI time series  |  Generated ${fmtDate(new Date().toISOString().slice(0, 10), false)}`), M, H - FOOT / 2, 42);
-  text(fld("footer", "right", "Right text", "Sta. Cruz CropWatch"), W - M, H - FOOT / 2, 46, GOLD, "700", "right");
+  text(fld("footer", "right", "Right text", "SARAI MIMAROPA"), W - M, H - FOOT / 2, 46, GOLD, "700", "right");
   }
 
   // Layout rects

@@ -27,7 +27,7 @@ const Login = () => {
   return (
     <AuthForm
       title="Log in"
-      subtitle="Sta. Cruz CropWatch"
+      subtitle="SARAI MIMAROPA"
       submitLabel="Log in"
       busy={busy}
       onSubmit={onSubmit}

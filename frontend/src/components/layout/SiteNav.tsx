@@ -36,10 +36,10 @@ const SiteNav = ({ links, right }: { links: NavLinkDef[]; right?: ReactNode }) =
   return (
     <div ref={ref} className="relative mx-auto max-w-6xl">
       <nav aria-label="Main" className="flex items-center justify-between gap-3 rounded-2xl border border-white/25 bg-emerald-800/80 px-4 py-2 shadow-[0_8px_32px_rgba(6,78,59,0.25),inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-xl backdrop-saturate-150 md:rounded-full lg:px-8 lg:py-3">
-        <Link to="/" className="flex shrink-0 items-center gap-2" aria-label="Sta. Cruz CropWatch home" onClick={close}>
+        <Link to="/" className="flex shrink-0 items-center gap-2" aria-label="SARAI MIMAROPA home" onClick={close}>
           <img src={dostLogo} alt="DOST" className="h-10 w-10 rounded-full bg-white object-contain" />
           <img src={cityLogo} alt="Municipality of Sta. Cruz, Marinduque" className="h-10 w-10 rounded-full bg-white object-contain" />
-          <span className="hidden text-base font-extrabold text-white lg:inline">Sta. Cruz <span className="text-emerald-200">CropWatch</span></span>
+          <span className="hidden text-base font-extrabold text-white lg:inline">SARAI <span className="text-emerald-200">MIMAROPA</span></span>
         </Link>
 
         <ul className="hidden items-center gap-8 md:flex">

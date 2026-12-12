@@ -90,10 +90,10 @@ const LandingPage = () => {
             <img src={dostLogo} alt="DOST" className="h-16 w-16 rounded-full bg-white object-contain p-0.5 sm:h-20 sm:w-20" />
             <img src={cityLogo} alt="Municipality of Sta. Cruz, Marinduque" className="h-16 w-16 rounded-full bg-white object-contain p-0.5 sm:h-20 sm:w-20" />
           </div>
-          <p className="mb-4 text-xs font-bold uppercase tracking-widest text-emerald-300">Sta. Cruz · DOST · Crop monitoring</p>
-          <h1 className="max-w-3xl text-3xl font-extrabold leading-tight sm:text-4xl md:text-6xl">Healthier fields for Sta. Cruz, Marinduque</h1>
+          <p className="mb-4 text-xs font-bold uppercase tracking-widest text-emerald-300">MIMAROPA · DOST · Crop monitoring</p>
+          <h1 className="max-w-3xl text-3xl font-extrabold leading-tight sm:text-4xl md:text-6xl">Healthier fields for MIMAROPA</h1>
           <p className="mt-5 max-w-xl text-lg text-slate-200">
-            Farm parcel records and Sentinel-2 vegetation imagery, combined to track crop condition across Sta. Cruz season after season.
+            Farm parcel records and Sentinel-2 vegetation imagery, combined to track crop condition across MIMAROPA season after season.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <MLink to="/dashboard" whileTap={{ scale: 0.97 }} transition={{ duration: 0.08 }} className="rounded-lg px-6 py-3 font-semibold text-white hover:opacity-90" style={{ background: ACCENT }}>View crop conditions</MLink>
@@ -136,7 +136,7 @@ const LandingPage = () => {
           <div>
             <h2 className="text-3xl font-extrabold text-slate-900">About the project</h2>
             <p className="mt-4 leading-relaxed text-slate-600">
-              Sta. Cruz Crops Monitoring gives local agriculture offices and farmers one place to view registered farm boundaries and
+              SARAI MIMAROPA gives local agriculture offices and farmers one place to view registered farm boundaries and
               track vegetation health from space. Parcels are classified by canopy condition so dense, sparse and bare fields are easy to tell apart.
             </p>
           </div>
@@ -234,11 +234,11 @@ const LandingPage = () => {
 
       <footer className="bg-slate-900 py-10 text-sm text-slate-400">
         <div className="mx-auto grid max-w-6xl gap-6 px-4 sm:grid-cols-3">
-          <div><div className="font-bold text-white">Sta. Cruz CropWatch</div><p className="mt-2">Satellite-based crop monitoring for local agriculture offices and farmers.</p></div>
+          <div><div className="font-bold text-white">SARAI MIMAROPA</div><p className="mt-2">Satellite-based crop monitoring for local agriculture offices and farmers.</p></div>
           <div><div className="font-semibold text-white">Explore</div><ul className="mt-2 space-y-1">{NAV.map(([l, h]) => <li key={h}><a href={h} className="hover:text-white">{l}</a></li>)}</ul></div>
           <div><div className="font-semibold text-white">Data</div><p className="mt-2">Sentinel-2 NDVI · Esri World Imagery basemap</p></div>
         </div>
-        <div className="mt-8 text-center">© {new Date().getFullYear()} Sta. Cruz Crops Monitoring</div>
+        <div className="mt-8 text-center">© {new Date().getFullYear()} SARAI MIMAROPA</div>
       </footer>
     </div>
     </MotionConfig>

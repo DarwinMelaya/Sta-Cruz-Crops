@@ -28,7 +28,7 @@ const SignUp = () => {
   return (
     <AuthForm
       title="Register Super Admin"
-      subtitle="Sta. Cruz CropWatch"
+      subtitle="SARAI MIMAROPA"
       submitLabel="Create account"
       busy={busy}
       onSubmit={onSubmit}
