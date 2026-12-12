@@ -39,7 +39,7 @@ export const analyse = (picked: Map<string, PickedFile>) => {
 export const isShapefile = async (file: File) =>
   new DataView(await file.slice(0, 4).arrayBuffer()).getInt32(0, false) === 9994;
 
-export const toBase64 = (file: File) =>
+export const toBase64 = (file: Blob) =>
   new Promise<string>((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve((r.result as string).split(",")[1]);

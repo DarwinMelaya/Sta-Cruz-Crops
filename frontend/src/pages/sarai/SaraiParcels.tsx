@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import supabase from "../../utils/supabaseClient";
 import { getUser } from "../../utils/session";
 import AddParcel from "../../components/modal/sarai/AddParcel";
+import ViewParcelMap from "../../components/modal/sarai/ViewParcelMap";
 
 interface DatasetRow {
   id: string;
@@ -18,6 +19,8 @@ const mb = (n: number) => `${(n / 1024 / 1024).toFixed(2)} MB`;
 const SaraiParcels = () => {
   const token = getUser()?.token;
   const [adding, setAdding] = useState(false);
+  const [viewing, setViewing] = useState<DatasetRow | null>(null);
+  const closeView = useCallback(() => setViewing(null), []);
   const [rows, setRows] = useState<DatasetRow[]>([]);
 
   const load = useCallback(async () => {
@@ -41,7 +44,7 @@ const SaraiParcels = () => {
       <div className="overflow-x-auto rounded-2xl bg-white shadow">
         <table className="w-full text-left text-sm">
           <thead className="bg-emerald-50 text-emerald-900">
-            <tr><th className="px-4 py-2">Municipality</th><th className="px-4 py-2">Files</th><th className="px-4 py-2">Size</th><th className="px-4 py-2">Uploaded by</th><th className="px-4 py-2">Date</th></tr>
+            <tr><th className="px-4 py-2">Municipality</th><th className="px-4 py-2">Files</th><th className="px-4 py-2">Size</th><th className="px-4 py-2">Uploaded by</th><th className="px-4 py-2">Date</th><th className="px-4 py-2"><span className="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
             {rows.map((r) => (
@@ -51,12 +54,16 @@ const SaraiParcels = () => {
                 <td className="px-4 py-2">{mb(r.size_bytes)}</td>
                 <td className="px-4 py-2">{r.uploaded_by ?? "—"}</td>
                 <td className="px-4 py-2">{new Date(r.created_at).toLocaleDateString()}</td>
+                <td className="px-4 py-2 text-right">
+                  <button onClick={() => setViewing(r)} className="font-semibold text-emerald-700 hover:underline">View map</button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
+      {viewing && <ViewParcelMap id={viewing.id} municipality={viewing.municipality} onClose={closeView} />}
       {adding && <AddParcel onClose={() => setAdding(false)} onAdded={load} />}
     </div>
   );

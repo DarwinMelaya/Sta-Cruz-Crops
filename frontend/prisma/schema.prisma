@@ -37,10 +37,11 @@ model AppSession {
 }
 
 // Parcel shapefile sets uploaded by SARAI. RLS on, no policies; access only via
-// add_parcel_dataset / list_parcel_datasets. DB also enforces layer/ext CHECKs and the required-file rule.
+// start/add_chunk/finish_parcel_dataset, list_parcel_datasets, list_parcel_chunks, get_parcel_chunk. DB also enforces layer/ext CHECKs and the required-file rule.
 model ParcelDataset {
   id           String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   municipality String
+  complete     Boolean             @default(false)
   uploadedBy   String?             @map("uploaded_by") @db.Uuid
   createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   uploader     AppUser?            @relation(fields: [uploadedBy], references: [id], onDelete: SetNull)
@@ -54,9 +55,10 @@ model ParcelDatasetFile {
   datasetId String        @map("dataset_id") @db.Uuid
   layer     String
   ext       String
+  seq       Int           @default(0) // files are stored in 1 MB chunks, joined in seq order
   content   Bytes
   dataset   ParcelDataset @relation(fields: [datasetId], references: [id], onDelete: Cascade)
 
-  @@id([datasetId, layer, ext])
+  @@id([datasetId, layer, ext, seq])
   @@map("parcel_dataset_files")
 }

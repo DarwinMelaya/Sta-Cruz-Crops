@@ -1,12 +1,12 @@
 import { useState, type ChangeEvent } from "react";
 import toast from "react-hot-toast";
 import { LuCircleCheck, LuCircleDashed, LuCircleX, LuX } from "react-icons/lu";
-import supabase from "../../../utils/supabaseClient";
 import { getUser } from "../../../utils/session";
 import ModalShell from "../ModalShell";
 import {
-  ALL_EXT, LAYERS, REQUIRED_EXT, analyse, classify, isShapefile, keyOf, toBase64, type PickedFile,
+  ALL_EXT, LAYERS, REQUIRED_EXT, analyse, classify, isShapefile, keyOf, type PickedFile,
 } from "../../../lib/shapefileSet";
+import { uploadDataset } from "../../../lib/parcelApi";
 
 interface Props {
   onClose: () => void;
@@ -16,6 +16,7 @@ interface Props {
 const AddParcel = ({ onClose, onAdded }: Props) => {
   const [picked, setPicked] = useState<Map<string, PickedFile>>(new Map());
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState("");
   const { municipality, mixed, missing, complete } = analyse(picked);
 
   const onPick = (e: ChangeEvent<HTMLInputElement>) => {
@@ -36,11 +37,7 @@ const AddParcel = ({ onClose, onAdded }: Props) => {
       for (const p of picked.values()) {
         if (p.ext === "shp" && !(await isShapefile(p.file))) throw new Error(`${p.file.name} is not a valid .shp file`);
       }
-      const files = await Promise.all(
-        [...picked.values()].map(async (p) => ({ layer: p.layer, ext: p.ext, data: await toBase64(p.file) })),
-      );
-      const { error } = await supabase.rpc("add_parcel_dataset", { p_token: getUser()?.token, p_municipality: municipality, p_files: files });
-      if (error) throw new Error(error.message);
+      await uploadDataset(getUser()?.token, municipality, [...picked.values()], (done, total) => setProgress(`${done}/${total}`));
       toast.success(`${municipality} dataset uploaded.`);
       onAdded();
       onClose();
@@ -48,11 +45,12 @@ const AddParcel = ({ onClose, onAdded }: Props) => {
       toast.error(err instanceof Error ? err.message : "Upload failed");
     } finally {
       setBusy(false);
+      setProgress("");
     }
   };
 
   return (
-    <ModalShell titleId="add-parcel-title" onClose={onClose} wide>
+    <ModalShell titleId="add-parcel-title" onClose={onClose} size="lg">
       <div className="space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -98,7 +96,7 @@ const AddParcel = ({ onClose, onAdded }: Props) => {
 
         <div className="flex gap-2">
           <button onClick={upload} disabled={!complete || busy} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">
-            {busy ? "Uploading…" : "Upload set"}
+            {busy ? `Uploading ${progress}…` : "Upload set"}
           </button>
           <button onClick={() => setPicked(new Map())} disabled={busy || picked.size === 0} className="rounded-lg px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 disabled:opacity-50">
             Clear
