@@ -7,3 +7,18 @@ datasource db {
   url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
 }
+
+// Mirrors public.app_users (created via Supabase migration "replace_profiles_with_app_users").
+// Not representable in Prisma, and kept in the DB only: unique index app_users_email_key on lower(email),
+// CHECK (role in ('super_admin','user')), RLS (no policies), and functions register_user / login_user.
+// Do not `prisma db push` blindly: it may drop that index. Rows are accessed via the RPC functions, not the anon key.
+model AppUser {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fullName     String   @map("full_name")
+  email        String
+  passwordHash String   @map("password_hash")
+  role         String   @default("user")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("app_users")
+}
