@@ -2,19 +2,31 @@ export interface AppUser {
   id: string;
   full_name: string;
   email: string;
-  role: "super_admin" | "user";
+  role: Role;
+  token: string;
 }
+
+export type Role = "super_admin" | "lgu" | "sarai" | "user";
 
 const KEY = "cropwatch_user";
 
-export const getUser = (): AppUser | null => {
+// "Remember me" → localStorage (survives browser restart); otherwise sessionStorage (cleared on tab close).
+const read = (store: Storage) => {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "null");
+    return JSON.parse(store.getItem(KEY) ?? "null") as AppUser | null;
   } catch {
     return null;
   }
 };
 
-export const setUser = (user: AppUser) => localStorage.setItem(KEY, JSON.stringify(user));
+export const getUser = (): AppUser | null => read(localStorage) ?? read(sessionStorage);
 
-export const clearUser = () => localStorage.removeItem(KEY);
+export const setUser = (user: AppUser, remember: boolean) => {
+  clearUser();
+  (remember ? localStorage : sessionStorage).setItem(KEY, JSON.stringify(user));
+};
+
+export const clearUser = () => {
+  localStorage.removeItem(KEY);
+  sessionStorage.removeItem(KEY);
+};

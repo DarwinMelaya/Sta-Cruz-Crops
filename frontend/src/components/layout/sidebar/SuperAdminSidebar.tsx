@@ -1,6 +1,9 @@
+import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { LuLayoutDashboard, LuUsers, LuLogOut } from "react-icons/lu";
-import { clearUser } from "../../../utils/session";
+import LogoutConfirmModal from "../../modal/super-admin/LogoutConfirmModal";
+import supabase from "../../../utils/supabaseClient";
+import { clearUser, getUser } from "../../../utils/session";
 
 const links = [
   { to: "/super-admin", label: "Dashboard", Icon: LuLayoutDashboard, end: true },
@@ -9,8 +12,13 @@ const links = [
 
 const SuperAdminSidebar = () => {
   const navigate = useNavigate();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  const logout = () => {
+  const logout = async () => {
+    setBusy(true);
+    const token = getUser()?.token;
+    if (token) await supabase.rpc("logout_user", { p_token: token });
     clearUser();
     navigate("/login");
   };
@@ -32,9 +40,10 @@ const SuperAdminSidebar = () => {
           </NavLink>
         ))}
       </nav>
-      <button onClick={logout} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold hover:bg-white/10">
+      <button onClick={() => setConfirming(true)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold hover:bg-white/10">
         <LuLogOut aria-hidden /> Log out
       </button>
+      {confirming && <LogoutConfirmModal busy={busy} onConfirm={logout} onClose={() => setConfirming(false)} />}
     </aside>
   );
 };

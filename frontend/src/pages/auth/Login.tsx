@@ -9,6 +9,7 @@ const Login = () => {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
 
   const onSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
@@ -19,7 +20,7 @@ const Login = () => {
     if (error) return toast.error(error.message);
     const user = (data as AppUser[])[0];
     if (!user) return toast.error("Invalid email or password.");
-    setUser(user);
+    setUser(user, remember);
     toast.success(`Welcome, ${user.full_name}!`);
     navigate(user.role === "super_admin" ? "/super-admin" : "/dashboard");
   };
@@ -35,6 +36,10 @@ const Login = () => {
     >
       <input className={inputCls} type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
       <input className={inputCls} type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+      <label className="flex items-center gap-2 text-sm text-emerald-900">
+        <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-4 w-4 accent-emerald-700" />
+        Remember me
+      </label>
     </AuthForm>
   );
 };

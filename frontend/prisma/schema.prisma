@@ -10,15 +10,27 @@ datasource db {
 
 // Mirrors public.app_users (created via Supabase migration "replace_profiles_with_app_users").
 // Not representable in Prisma, and kept in the DB only: unique index app_users_email_key on lower(email),
-// CHECK (role in ('super_admin','user')), RLS (no policies), and functions register_user / login_user.
+// CHECK (role in ('super_admin','lgu','sarai','user')), RLS (no policies), and functions
+// register_user / login_user / logout_user / add_user / list_users.
 // Do not `prisma db push` blindly: it may drop that index. Rows are accessed via the RPC functions, not the anon key.
 model AppUser {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  fullName     String   @map("full_name")
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fullName     String       @map("full_name")
   email        String
-  passwordHash String   @map("password_hash")
-  role         String   @default("user")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  passwordHash String       @map("password_hash")
+  role         String       @default("user")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  sessions     AppSession[]
 
   @@map("app_users")
+}
+
+// Server-side login sessions; add_user / list_users verify the caller's token against this table.
+model AppSession {
+  token     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  expiresAt DateTime @default(dbgenerated("(now() + '7 days'::interval)")) @map("expires_at") @db.Timestamptz(6)
+  user      AppUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("app_sessions")
 }
