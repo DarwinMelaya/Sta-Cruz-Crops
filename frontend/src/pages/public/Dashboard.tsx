@@ -80,6 +80,7 @@ const Dashboard = () => {
   const dateA = dates.includes(pickedA) ? pickedA : dates[0] ?? "";
   const dateB = dates.includes(pickedB) ? pickedB : dates[dates.length - 1] ?? "";
   const areaInfo = uploaded.list.find((d) => d.id === area);
+  const datasets = useMemo(() => Object.entries(uploaded.shown).map(([id, geo]) => ({ id, geo })), [uploaded.shown]);
   const rasterOf = (d: string) => (area ? upRasters[areaNdvi.find((n) => n.captured_on === d)?.id ?? ""] : rasters[d]);
 
   useEffect(() => {
@@ -491,8 +492,8 @@ const Dashboard = () => {
 
         <main className="relative isolate mx-3 mb-3 min-h-0 flex-1 overflow-hidden rounded-2xl border border-slate-200 md:ml-3">
           {view3d
-            ? <FarmMap3D farms={filtered} selected={selected} onSelect={selectFarm} showFarms={showFarms} />
-            : <FarmMap farms={filtered} selected={selected} onSelect={selectFarm} showFarms={showFarms} before={before} after={after} split={split} opacity={opacity} datasets={Object.entries(uploaded.shown).map(([id, geo]) => ({ id, geo }))} fitNdvi={!!area} showCrops={showCrops} showBrgys={showBrgys} />}
+            ? <FarmMap3D farms={filtered} selected={selected} onSelect={selectFarm} showFarms={showFarms} datasets={datasets} showCrops={showCrops} showBrgys={showBrgys} />
+            : <FarmMap farms={filtered} selected={selected} onSelect={selectFarm} showFarms={showFarms} before={before} after={after} split={split} opacity={opacity} datasets={datasets} fitNdvi={!!area} showCrops={showCrops} showBrgys={showBrgys} />}
           <div className="absolute left-3 top-3 z-[1000] flex overflow-hidden rounded-lg border border-slate-300 bg-white text-xs font-bold shadow md:left-auto md:right-16">
             {([["2D satellite", false], ["3D parcels", true]] as const).map(([name, v]) => (
               <button key={name} aria-pressed={view3d === v} onClick={() => setView3d(v)} className={`px-3 py-2 ${view3d === v ? "text-white" : "text-slate-600 hover:bg-slate-50"}`} style={view3d === v ? { background: ACCENT } : undefined}>{name}</button>
