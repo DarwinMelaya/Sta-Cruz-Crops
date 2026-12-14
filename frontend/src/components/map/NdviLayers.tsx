@@ -7,6 +7,7 @@ interface Props {
   after: Raster | null; // null unless comparing
   split: number; // 0-100, percent of map width
   opacity: number;
+  fit?: boolean; // zoom to the "before" image when its extent changes (uploaded municipality NDVI)
 }
 
 const toBounds = ([w, s, e, n]: Raster["bounds"]): [[number, number], [number, number]] => [[s, w], [n, e]];
@@ -34,8 +35,20 @@ function useClip(split: number, comparing: boolean) {
   }, [map, split, comparing]);
 }
 
-export default function NdviLayers({ before, after, split, opacity }: Props) {
+/** Zoom to the shown image when its extent changes (a new municipality), not on each date change. */
+function useFitImage(raster: Raster | null, on: boolean) {
+  const map = useMap();
+  const key = on && raster ? raster.bounds.join() : "";
+  useEffect(() => {
+    if (!key) return;
+    const [w, s, e, n] = key.split(",").map(Number);
+    map.fitBounds([[s, w], [n, e]]);
+  }, [map, key]);
+}
+
+export default function NdviLayers({ before, after, split, opacity, fit = false }: Props) {
   useClip(split, !!after);
+  useFitImage(before, fit);
   return (
     <>
       <Pane name="before" style={{ zIndex: 300 }}>

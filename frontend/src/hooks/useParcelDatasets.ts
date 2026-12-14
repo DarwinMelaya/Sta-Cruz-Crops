@@ -4,7 +4,7 @@ import supabase from "../utils/supabaseClient";
 import { getUser } from "../utils/session";
 import type { DatasetGeo } from "../lib/datasetGeo";
 import { loadDatasetGeoInWorker } from "../lib/datasetLoader";
-import { downloadDataset } from "../lib/parcelApi";
+import { downloadDataset, listNdvi, type NdviRow } from "../lib/parcelApi";
 import type { CropStat } from "../lib/datasetStats";
 
 export interface PublicDataset {
@@ -30,6 +30,16 @@ export const usePublicDatasets = () => {
   }, []);
 
   return { list, loaded };
+};
+
+// NDVI GeoTIFFs uploaded by SARAI, each tied to a dataset and a satellite capture date.
+export const usePublicNdvi = () => {
+  const [rows, setRows] = useState<NdviRow[]>([]);
+  const load = useCallback(() => listNdvi().then(setRows).catch((e: Error) => toast.error(e.message)), []);
+  useEffect(() => {
+    load();
+  }, [load]);
+  return { rows, load };
 };
 
 // Datasets uploaded by SARAI. Each one is downloaded and drawn only when the user switches it on.

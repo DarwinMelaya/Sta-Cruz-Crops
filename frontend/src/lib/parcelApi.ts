@@ -79,3 +79,37 @@ export const downloadDataset = async (id: string): Promise<StoredFile[]> => {
     return { layer, ext, bytes: out };
   });
 };
+
+export interface NdviRow { id: string; dataset_id: string; captured_on: string; chunks: number }
+
+// Uploads one NDVI GeoTIFF for a dataset. Re-uploading the same capture date replaces the old file.
+export const uploadNdvi = async (
+  token: string | undefined,
+  dataset: string,
+  date: string,
+  file: File,
+  onProgress: (done: number, total: number) => void,
+) => {
+  const id = await call<string>("start_parcel_ndvi", { p_token: token, p_dataset: dataset, p_date: date });
+  const total = Math.max(1, Math.ceil(file.size / CHUNK));
+  let done = 0;
+  onProgress(0, total);
+  await run(Array.from({ length: total }, (_, seq) => seq), async (seq) => {
+    await call("add_parcel_ndvi_chunk", { p_token: token, p_ndvi: id, p_seq: seq, p_data: await toBase64(file.slice(seq * CHUNK, (seq + 1) * CHUNK)) });
+    onProgress(++done, total);
+  });
+  await call("finish_parcel_ndvi", { p_token: token, p_ndvi: id });
+};
+
+export const listNdvi = () => call<NdviRow[]>("list_public_ndvi", {});
+
+export const downloadNdvi = async ({ id, chunks }: NdviRow): Promise<ArrayBuffer> => {
+  const parts: Uint8Array[] = [];
+  await run(Array.from({ length: chunks }, (_, seq) => seq), async (seq) => {
+    parts[seq] = await fromBase64(await call<string>("get_parcel_ndvi_chunk", { p_id: id, p_seq: seq }));
+  }, DOWNLOAD_PARALLEL);
+  const out = new Uint8Array(parts.reduce((n, c) => n + c.length, 0));
+  let at = 0;
+  for (const c of parts) { out.set(c, at); at += c.length; }
+  return out.buffer;
+};

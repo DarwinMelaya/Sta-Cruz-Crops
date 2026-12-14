@@ -1,4 +1,4 @@
-import { fromUrl } from "geotiff";
+import { fromArrayBuffer, fromUrl, type GeoTIFF } from "geotiff";
 import inside from "@turf/boolean-point-in-polygon";
 import bbox from "@turf/bbox";
 import type { Farm, Scene } from "../types/farm";
@@ -36,38 +36,42 @@ export interface Raster {
 
 const cache = new Map<string, Promise<Raster>>();
 
-export function loadRaster(scene: Scene): Promise<Raster> {
-  let p = cache.get(scene.file);
-  if (!p) {
-    p = (async () => {
-      const tif = await fromUrl(`/data/imagery/${scene.file}`);
-      const img = await tif.getImage();
-      const [band] = (await img.readRasters()) as unknown as Float32Array[];
-      const width = img.getWidth();
-      const height = img.getHeight();
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d")!;
-      const data = ctx.createImageData(width, height);
-      band.forEach((v, i) => {
-        if (!Number.isFinite(v)) return; // NoData stays transparent
-        const [r, g, b] = color(v);
-        data.data.set([r, g, b, 255], i * 4);
-      });
-      ctx.putImageData(data, 0, 0);
-      return {
-        values: band,
-        width,
-        height,
-        bounds: img.getBoundingBox() as [number, number, number, number],
-        url: canvas.toDataURL("image/png"),
-      };
-    })();
-    cache.set(scene.file, p);
-  }
-  return p;
+async function toRaster(tif: GeoTIFF): Promise<Raster> {
+  const img = await tif.getImage();
+  const [band] = (await img.readRasters()) as unknown as Float32Array[];
+  const width = img.getWidth();
+  const height = img.getHeight();
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d")!;
+  const data = ctx.createImageData(width, height);
+  band.forEach((v, i) => {
+    if (!Number.isFinite(v)) return; // NoData stays transparent
+    const [r, g, b] = color(v);
+    data.data.set([r, g, b, 255], i * 4);
+  });
+  ctx.putImageData(data, 0, 0);
+  return {
+    values: band,
+    width,
+    height,
+    bounds: img.getBoundingBox() as [number, number, number, number],
+    url: canvas.toDataURL("image/png"),
+  };
 }
+
+const memo = (key: string, make: () => Promise<Raster>) => {
+  let p = cache.get(key);
+  if (!p) { p = make(); cache.set(key, p); p.catch(() => cache.delete(key)); }
+  return p;
+};
+
+export const loadRaster = (scene: Scene) => memo(scene.file, async () => toRaster(await fromUrl(`/data/imagery/${scene.file}`)));
+
+/** Raster for an uploaded GeoTIFF; `key` (the NDVI row id) caches it, `fetchBytes` runs only on a miss. */
+export const loadUploadedRaster = (key: string, fetchBytes: () => Promise<ArrayBuffer>) =>
+  memo(`upload:${key}`, async () => toRaster(await fromArrayBuffer(await fetchBytes())));
 
 /** Same classes as the digitized layer, from mean NDVI (palette: brown <0.2, yellow 0.2-0.4, green >=0.4). */
 export const ndviClass = (mean: number | null) =>

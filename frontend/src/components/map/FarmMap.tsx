@@ -20,6 +20,9 @@ interface Props {
   split: number;
   opacity: number;
   datasets?: { id: string; geo: DatasetGeo }[];
+  fitNdvi?: boolean;
+  showCrops?: boolean;
+  showBrgys?: boolean;
 }
 
 function FitTo({ farms, selected }: { farms: FarmCollection; selected: Farm | null }) {
@@ -35,7 +38,7 @@ function FitTo({ farms, selected }: { farms: FarmCollection; selected: Farm | nu
   return null;
 }
 
-export default function FarmMap({ farms, selected, onSelect, showFarms, before, after, split, opacity, datasets = [] }: Props) {
+export default function FarmMap({ farms, selected, onSelect, showFarms, before, after, split, opacity, datasets = [], fitNdvi = false, showCrops = true, showBrgys = true }: Props) {
   const selectedId = selected?.properties.uid;
   // Remount GeoJSON when the visible set or selection changes so styles/handlers refresh.
   const key = useMemo(() => `${farms.features.length}-${farms.features[0]?.properties.uid}-${farms.features.map((f) => f.properties.classification[0]).join("")}-${selectedId}`, [farms, selectedId]);
@@ -61,7 +64,7 @@ export default function FarmMap({ farms, selected, onSelect, showFarms, before, 
         </LayersControl.BaseLayer>
       </LayersControl>
 
-      <NdviLayers before={before} after={after} split={split} opacity={opacity} />
+      <NdviLayers before={before} after={after} split={split} opacity={opacity} fit={fitNdvi} />
 
       {showFarms && (
         <GeoJSON
@@ -84,7 +87,7 @@ export default function FarmMap({ farms, selected, onSelect, showFarms, before, 
           }}
         />
       )}
-      {datasets.map((d) => <DatasetLayers key={d.id} geo={d.geo} fit />)}
+      {datasets.map((d) => <DatasetLayers key={d.id} geo={d.geo} fit showCrops={showCrops} showBrgys={showBrgys} />)}
       <FitTo farms={farms} selected={selected} />
     </MapContainer>
   );

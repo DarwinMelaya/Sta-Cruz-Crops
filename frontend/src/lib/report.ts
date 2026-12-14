@@ -64,6 +64,8 @@ export interface ReportLayout { canvas: HTMLCanvasElement; objects: ReportObject
 export interface ReportOptions {
   farms: FarmCollection;       // already filtered
   imagery: ImageryIndex;
+  /** NDVI images uploaded for another municipality: replaces the bundled Sta. Cruz scenes and region wording. */
+  uploaded?: { frames: { date: string; load: () => Promise<Raster> }[] };
   orientation: Orientation;
   dates?: string[];            // default: all scenes
   parts?: Partial<ReportParts>; // default: everything
@@ -72,20 +74,21 @@ export interface ReportOptions {
   texts?: Record<string, string>; // per-field overrides, keyed "<object>.<name>"
 }
 
-export function reportTitle(farms: FarmCollection, fallback: string) {
+export function reportTitle(farms: FarmCollection, fallback: string, region = "Marinduque") {
   const b = [...new Set(farms.features.map((f) => f.properties.barangay).filter(Boolean))];
   const m = [...new Set(farms.features.map((f) => f.properties.municipality).filter(Boolean))];
   const place = [b.length === 1 ? `Brgy. ${b[0]}` : b.length > 1 ? `${b.length} barangays` : fallback, m.length === 1 ? m[0] : ""]
     .filter(Boolean).join(", ");
-  return `${place}, Marinduque`.toUpperCase();
+  return (region ? `${place}, ${region}` : place).toUpperCase();
 }
 
 export async function buildReportLayout(o: ReportOptions): Promise<ReportLayout> {
-  const scenes = o.imagery.scenes.filter((s) => !o.dates || o.dates.includes(s.date));
+  const scenes = (o.uploaded?.frames ?? o.imagery.scenes.map((s) => ({ date: s.date, load: () => loadRaster(s) })))
+    .filter((s) => !o.dates || o.dates.includes(s.date));
   if (!scenes.length) throw new Error("No imagery scenes");
   const farms = o.farms.features;
   const [rasters, logos] = await Promise.all([
-    Promise.all(scenes.map((s) => loadRaster(s))),
+    Promise.all(scenes.map((s) => s.load())),
     Promise.all([dostLogo, saraiLogo, cityLogo].map(loadImg)),
   ]);
   const rImgs = await Promise.all(rasters.map((r) => loadImg(r.url)));
@@ -99,7 +102,7 @@ export async function buildReportLayout(o: ReportOptions): Promise<ReportLayout>
     fields.push({ key, object, label, value, def, multiline });
     return value;
   };
-  const title = fld("header", "title", "Title", o.title?.trim() || reportTitle(o.farms, o.imagery.area));
+  const title = fld("header", "title", "Title", o.title?.trim() || (o.uploaded ? reportTitle(o.farms, "", "") : reportTitle(o.farms, o.imagery.area)));
   const first = scenes[0].date, last = scenes[scenes.length - 1].date;
   const totalHa = farms.reduce((t, f) => t + f.properties.areaHa, 0);
 
@@ -294,7 +297,7 @@ export async function buildReportLayout(o: ReportOptions): Promise<ReportLayout>
     text("0", bx, by - 24, 28, "#000", "400", "center");
     text(`${nice} m`, bx + bw, by - 24, 28, "#000", "400", "center");
     text(fld("key", "crs", "Coordinate system", "CRS: WGS 84 (EPSG:4326)"), x + 40, y + h - 70, 28, "#475569");
-    text(fld("key", "imagery", "Imagery source", `Imagery: ${o.imagery.product.split(",")[0]}`), x + 40, y + h - 32, 28, "#475569");
+    text(fld("key", "imagery", "Imagery source", o.uploaded ? "Imagery: uploaded NDVI GeoTIFF" : `Imagery: ${o.imagery.product.split(",")[0]}`), x + 40, y + h - 32, 28, "#475569");
   };
 
   if (anySide) {

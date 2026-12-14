@@ -1,14 +1,15 @@
 import { useCallback, useState } from "react";
 import toast from "react-hot-toast";
-import { LuDatabase, LuMap, LuPlus, LuRefreshCw } from "react-icons/lu";
+import { LuDatabase, LuImage, LuMap, LuPlus, LuRefreshCw } from "react-icons/lu";
 import { getUser } from "../../utils/session";
 import AddParcel from "../../components/modal/sarai/AddParcel";
+import AddNdvi from "../../components/modal/sarai/AddNdvi";
 import ViewParcelMap from "../../components/modal/sarai/ViewParcelMap";
 import { Reveal } from "../../components/motion/Reveal";
 import { downloadDataset, saveStats } from "../../lib/parcelApi";
 import { loadDatasetGeo } from "../../lib/datasetGeo";
 import { computeStats } from "../../lib/datasetStats";
-import { useSaraiDatasets, type DatasetRow } from "../../hooks/useParcelDatasets";
+import { usePublicNdvi, useSaraiDatasets, type DatasetRow } from "../../hooks/useParcelDatasets";
 
 const mb = (n: number) => `${(n / 1024 / 1024).toFixed(2)} MB`;
 const th = "px-4 py-3 text-xs font-bold uppercase tracking-wide";
@@ -16,7 +17,9 @@ const th = "px-4 py-3 text-xs font-bold uppercase tracking-wide";
 const SaraiParcels = () => {
   const token = getUser()?.token;
   const { rows, loaded, load } = useSaraiDatasets();
+  const { rows: ndviRows, load: loadNdvi } = usePublicNdvi();
   const [adding, setAdding] = useState(false);
+  const [addingNdvi, setAddingNdvi] = useState<DatasetRow | null>(null);
   const [viewing, setViewing] = useState<DatasetRow | null>(null);
   const closeView = useCallback(() => setViewing(null), []);
   const [computing, setComputing] = useState<string | null>(null);
@@ -60,7 +63,7 @@ const SaraiParcels = () => {
             <thead className="bg-emerald-50 text-emerald-900">
               <tr>
                 <th className={th}>Municipality</th><th className={th}>Status</th><th className={th}>Parcels</th><th className={th}>Area (ha)</th>
-                <th className={th}>Files</th><th className={th}>Uploaded</th><th className={th}><span className="sr-only">Actions</span></th>
+                <th className={th}>NDVI</th><th className={th}>Files</th><th className={th}>Uploaded</th><th className={th}><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -79,6 +82,12 @@ const SaraiParcels = () => {
                   </td>
                   <td className="px-4 py-3 tabular-nums">{r.parcels === null ? "—" : r.parcels.toLocaleString()}</td>
                   <td className="px-4 py-3 tabular-nums">{r.area_ha === null ? "—" : Number(r.area_ha).toLocaleString()}</td>
+                  <td className="px-4 py-3 text-slate-500">
+                    {(() => {
+                      const dates = ndviRows.filter((n) => n.dataset_id === r.id).map((n) => n.captured_on);
+                      return dates.length === 0 ? "—" : <><div className="tabular-nums text-slate-900">{dates.length} image{dates.length > 1 ? "s" : ""}</div><div className="text-xs">{dates[dates.length - 1]} latest</div></>;
+                    })()}
+                  </td>
                   <td className="px-4 py-3 text-slate-500">{r.files} · {mb(r.size_bytes)}</td>
                   <td className="px-4 py-3 text-slate-500"><div>{new Date(r.created_at).toLocaleDateString()}</div><div className="text-xs">{r.uploaded_by ?? "—"}</div></td>
                   <td className="px-4 py-3">
@@ -88,6 +97,9 @@ const SaraiParcels = () => {
                           <LuRefreshCw aria-hidden className={computing === r.id ? "animate-spin" : ""} />{computing === r.id ? "Computing…" : "Compute stats"}
                         </button>
                       )}
+                      <button onClick={() => setAddingNdvi(r)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-emerald-50">
+                        <LuImage aria-hidden /> Add NDVI
+                      </button>
                       <button onClick={() => setViewing(r)} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800">
                         <LuMap aria-hidden /> View map
                       </button>
@@ -111,7 +123,16 @@ const SaraiParcels = () => {
       </Reveal>
 
       {viewing && <ViewParcelMap id={viewing.id} municipality={viewing.municipality} onClose={closeView} />}
-      {adding && <AddParcel onClose={() => setAdding(false)} onAdded={load} />}
+      {adding && <AddParcel onClose={() => setAdding(false)} onAdded={() => { load(); loadNdvi(); }} />}
+      {addingNdvi && (
+        <AddNdvi
+          dataset={addingNdvi.id}
+          municipality={addingNdvi.municipality}
+          existing={ndviRows.filter((n) => n.dataset_id === addingNdvi.id).map((n) => n.captured_on)}
+          onClose={() => setAddingNdvi(null)}
+          onAdded={loadNdvi}
+        />
+      )}
     </div>
   );
 };

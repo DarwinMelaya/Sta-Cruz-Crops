@@ -32,12 +32,12 @@ const BRGYS_STYLE = { color: "#facc15", weight: 2, fillOpacity: 0 };
 
 // Crops + barangay outlines of one uploaded dataset, for use inside any react-leaflet map.
 // Drawn on a canvas (same look as SVG): tens of thousands of parcels are too many DOM nodes.
-export const DatasetLayers = ({ geo, fit }: { geo: DatasetGeo; fit?: boolean }) => {
+export const DatasetLayers = ({ geo, fit, showCrops = true, showBrgys = true }: { geo: DatasetGeo; fit?: boolean; showCrops?: boolean; showBrgys?: boolean }) => {
   const renderer = useMemo(() => canvas({ padding: 0.5 }), []);
   return (
     <>
-      <GeoJSON data={geo.crops} style={CROPS_STYLE} {...onCanvas(renderer)} onEachFeature={tip} />
-      <GeoJSON data={geo.brgys} style={BRGYS_STYLE} {...onCanvas(renderer)} onEachFeature={tip} />
+      {showCrops && <GeoJSON data={geo.crops} style={CROPS_STYLE} {...onCanvas(renderer)} onEachFeature={tip} />}
+      {showBrgys && <GeoJSON data={geo.brgys} style={BRGYS_STYLE} {...onCanvas(renderer)} onEachFeature={tip} />}
       {fit && <FitTo geo={geo} />}
     </>
   );

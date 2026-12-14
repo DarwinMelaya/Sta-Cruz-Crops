@@ -3,10 +3,12 @@ import toast from "react-hot-toast";
 import { LuCircleCheck, LuCircleDashed, LuCircleX, LuX } from "react-icons/lu";
 import { getUser } from "../../../utils/session";
 import ModalShell from "../ModalShell";
+import NdviPicker from "./NdviPicker";
+import { isTiff, ndviValid, type NdviPick } from "../../../lib/ndviFile";
 import {
   ALL_EXT, LAYERS, REQUIRED_EXT, analyse, classify, isShapefile, keyOf, type PickedFile,
 } from "../../../lib/shapefileSet";
-import { saveStats, uploadDataset } from "../../../lib/parcelApi";
+import { saveStats, uploadDataset, uploadNdvi } from "../../../lib/parcelApi";
 import { loadDatasetGeo } from "../../../lib/datasetGeo";
 import { computeStats } from "../../../lib/datasetStats";
 
@@ -19,6 +21,8 @@ const AddParcel = ({ onClose, onAdded }: Props) => {
   const [picked, setPicked] = useState<Map<string, PickedFile>>(new Map());
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
+  const [ndvi, setNdvi] = useState<NdviPick[]>([]);
+  const ndviReady = ndviValid(ndvi);
   const { municipality, mixed, missing, complete } = analyse(picked);
 
   const onPick = (e: ChangeEvent<HTMLInputElement>) => {
@@ -33,12 +37,13 @@ const AddParcel = ({ onClose, onAdded }: Props) => {
   };
 
   const upload = async () => {
-    if (!complete || !municipality) return;
+    if (!complete || !municipality || !ndviReady) return;
     setBusy(true);
     try {
       for (const p of picked.values()) {
         if (p.ext === "shp" && !(await isShapefile(p.file))) throw new Error(`${p.file.name} is not a valid .shp file`);
       }
+      for (const n of ndvi) if (!(await isTiff(n.file))) throw new Error(`${n.file.name} is not a valid .tif file`);
       const token = getUser()?.token;
       const id = await uploadDataset(token, municipality, [...picked.values()], (done, total) => setProgress(`${done}/${total}`));
       try {
@@ -49,6 +54,15 @@ const AddParcel = ({ onClose, onAdded }: Props) => {
       } catch (err) {
         toast.error(`Uploaded, but summary numbers failed: ${err instanceof Error ? err.message : "unknown error"}. Use "Compute stats" in the list.`);
       }
+      const failed: string[] = [];
+      for (const [i, n] of ndvi.entries()) {
+        try {
+          await uploadNdvi(token, id, n.date, n.file, (done, total) => setProgress(`NDVI ${i + 1}/${ndvi.length} (${done}/${total})`));
+        } catch (err) {
+          failed.push(`${n.file.name}: ${err instanceof Error ? err.message : "failed"}`);
+        }
+      }
+      if (failed.length) toast.error(`Dataset uploaded, but NDVI failed: ${failed.join("; ")}`);
       toast.success(`${municipality} dataset uploaded.`);
       onAdded();
       onClose();
@@ -102,14 +116,19 @@ const AddParcel = ({ onClose, onAdded }: Props) => {
           ))}
         </div>
 
+        <div className="space-y-2 rounded-xl border border-emerald-900/15 p-3">
+          <p className="text-sm font-bold text-emerald-900">NDVI images <span className="font-normal text-emerald-900/60">(optional, .tif)</span></p>
+          <NdviPicker items={ndvi} onChange={setNdvi} busy={busy} />
+        </div>
+
         {mixed && <p role="alert" className="text-sm text-red-600">Files belong to different municipalities. Clear and pick again.</p>}
         {!complete && !mixed && picked.size > 0 && <p className="text-sm text-red-600">Missing: {missing.join(", ")}</p>}
 
         <div className="flex gap-2">
-          <button onClick={upload} disabled={!complete || busy} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">
+          <button onClick={upload} disabled={!complete || !ndviReady || busy} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">
             {busy ? (progress === "stats" ? "Computing stats…" : `Uploading ${progress}…`) : "Upload set"}
           </button>
-          <button onClick={() => setPicked(new Map())} disabled={busy || picked.size === 0} className="rounded-lg px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 disabled:opacity-50">
+          <button onClick={() => { setPicked(new Map()); setNdvi([]); }} disabled={busy || (picked.size === 0 && ndvi.length === 0)} className="rounded-lg px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 disabled:opacity-50">
             Clear
           </button>
           <button onClick={onClose} disabled={busy} className="ml-auto rounded-lg px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 disabled:opacity-50">Cancel</button>

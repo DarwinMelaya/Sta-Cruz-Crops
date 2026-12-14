@@ -50,6 +50,7 @@ model ParcelDataset {
   createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   uploader     AppUser?            @relation(fields: [uploadedBy], references: [id], onDelete: SetNull)
   files        ParcelDatasetFile[]
+  ndvi         ParcelNdvi[]
 
   @@map("parcel_datasets")
 }
@@ -65,4 +66,30 @@ model ParcelDatasetFile {
 
   @@id([datasetId, layer, ext, seq])
   @@map("parcel_dataset_files")
+}
+
+// NDVI GeoTIFF of a dataset (municipality), one per satellite capture date. RLS on, no policies; access only via
+// start_parcel_ndvi / add_parcel_ndvi_chunk / finish_parcel_ndvi, list_public_ndvi, get_parcel_ndvi_chunk.
+// Created by prisma/sql/parcel_ndvi.sql (not prisma db push).
+model ParcelNdvi {
+  id         String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  datasetId  String            @map("dataset_id") @db.Uuid
+  capturedOn DateTime          @map("captured_on") @db.Date
+  complete   Boolean           @default(false)
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  dataset    ParcelDataset     @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+  chunks     ParcelNdviChunk[]
+
+  @@unique([datasetId, capturedOn], map: "parcel_ndvi_dataset_date")
+  @@map("parcel_ndvi")
+}
+
+model ParcelNdviChunk {
+  ndviId  String     @map("ndvi_id") @db.Uuid
+  seq     Int // 1 MB chunks, joined in seq order
+  content Bytes
+  ndvi    ParcelNdvi @relation(fields: [ndviId], references: [id], onDelete: Cascade)
+
+  @@id([ndviId, seq])
+  @@map("parcel_ndvi_chunks")
 }

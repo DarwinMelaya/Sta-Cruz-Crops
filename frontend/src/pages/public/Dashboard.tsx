@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { MotionConfig, motion } from "motion/react";
+import toast from "react-hot-toast";
+import turfArea from "@turf/area";
+import type { MultiPolygon, Polygon } from "geojson";
 import { EASE_OUT } from "../../lib/ease";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useFarmData } from "../../hooks/useFarmData";
-import { useParcelDatasets } from "../../hooks/useParcelDatasets";
-import { farmNdvi, loadRaster, ndviClass, NDVI_GRADIENT, type Raster } from "../../lib/ndvi";
+import { useParcelDatasets, usePublicNdvi } from "../../hooks/useParcelDatasets";
+import { downloadNdvi } from "../../lib/parcelApi";
+import { farmNdvi, loadRaster, loadUploadedRaster, ndviClass, NDVI_GRADIENT, type Raster } from "../../lib/ndvi";
 import type { Farm, FarmCollection, Scene } from "../../types/farm";
 import { ACCENT, CLASS_COLORS, NO_DATA, classColor } from "../../lib/farmStyle";
 import FarmMap from "../../components/map/FarmMap";
@@ -13,7 +17,7 @@ import FarmHistory from "../../components/map/FarmHistory";
 import { Donut, HBars, Histogram } from "../../components/charts/Charts";
 import SiteNav from "../../components/layout/SiteNav";
 import SwipeHandle from "../../components/map/SwipeHandle";
-import { ALL_PARTS, downloadReport, reportTitle, setReportDraft, type Orientation, type ReportParts } from "../../lib/report";
+import { ALL_PARTS, downloadReport, reportTitle, setReportDraft, type Orientation, type ReportOptions, type ReportParts } from "../../lib/report";
 
 const field =
   "w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20";
@@ -38,6 +42,9 @@ const Dashboard = () => {
   const [sheetOpen, setSheetOpen] = useState(false);
   const { farms, imagery, error } = useFarmData();
   const uploaded = useParcelDatasets();
+  const { rows: ndviRows } = usePublicNdvi();
+  const [area, setArea] = useState(""); // uploaded dataset (municipality) being viewed; "" = Sta. Cruz farms only
+  const [upRasters, setUpRasters] = useState<Record<string, Raster>>({});
 
   const [params] = useSearchParams();
   const [query, setQuery] = useState(params.get("q") ?? "");
@@ -46,6 +53,8 @@ const Dashboard = () => {
   const [classification, setClassification] = useState(params.get("class") ?? "");
   const [sortBy, setSortBy] = useState<"area" | "owner" | "id">("area");
   const [showFarms, setShowFarms] = useState(true);
+  const [showCrops, setShowCrops] = useState(true);
+  const [showBrgys, setShowBrgys] = useState(true);
   const [view3d, setView3d] = useState(false);
   const [selected, setSelected] = useState<Farm | null>(null);
 
@@ -65,19 +74,61 @@ const Dashboard = () => {
   const [reportErr, setReportErr] = useState("");
 
   const scenes = imagery?.scenes ?? NO_SCENES;
-  const dateA = pickedA || scenes[0]?.date || "";
-  const dateB = pickedB || scenes[scenes.length - 1]?.date || "";
+  // Image dates follow the chosen municipality's uploaded NDVI; with none chosen, the bundled Sta. Cruz scenes.
+  const areaNdvi = useMemo(() => ndviRows.filter((n) => n.dataset_id === area), [ndviRows, area]);
+  const dates = useMemo(() => (area ? areaNdvi.map((n) => n.captured_on) : scenes.map((s) => s.date)), [area, areaNdvi, scenes]);
+  const dateA = dates.includes(pickedA) ? pickedA : dates[0] ?? "";
+  const dateB = dates.includes(pickedB) ? pickedB : dates[dates.length - 1] ?? "";
+  const areaInfo = uploaded.list.find((d) => d.id === area);
+  const rasterOf = (d: string) => (area ? upRasters[areaNdvi.find((n) => n.captured_on === d)?.id ?? ""] : rasters[d]);
 
   useEffect(() => {
+    if (area) return;
     for (const d of [dateA, compare ? dateB : ""]) {
       const s = scenes.find((x) => x.date === d);
       if (s && !rasters[d]) loadRaster(s).then((r) => setRasters((prev) => ({ ...prev, [d]: r })));
     }
-  }, [dateA, dateB, compare, scenes, rasters]);
+  }, [area, dateA, dateB, compare, scenes, rasters]);
+
+  useEffect(() => {
+    if (!area) return;
+    for (const d of [dateA, compare ? dateB : ""]) {
+      const row = areaNdvi.find((n) => n.captured_on === d);
+      if (!row || upRasters[row.id]) continue;
+      loadUploadedRaster(row.id, () => downloadNdvi(row))
+        .then((r) => setUpRasters((prev) => ({ ...prev, [row.id]: r })))
+        .catch((e: Error) => toast.error(`NDVI ${d}: ${e.message}`));
+    }
+  }, [area, areaNdvi, dateA, dateB, compare, upRasters]);
+
+  // Parcels of the chosen municipality as farms, so the report can clip NDVI to them.
+  const areaFarms = useMemo<FarmCollection | null>(() => {
+    const geo = uploaded.shown[area];
+    if (!area || !geo) return null;
+    const municipality = uploaded.list.find((d) => d.id === area)?.municipality ?? "";
+    const features: Farm[] = [];
+    geo.crops.features.forEach((f, i) => {
+      if (f.geometry?.type !== "Polygon" && f.geometry?.type !== "MultiPolygon") return;
+      features.push({
+        type: "Feature",
+        geometry: f.geometry as Polygon | MultiPolygon,
+        properties: { uid: `${area}-${i}`, farmId: null, owner: null, ownerAge: null, cropType: null, datePlanted: null, areaHa: turfArea(f) / 10000, areaHaAttr: null, classification: "", municipality, barangay: null },
+      });
+    });
+    return { type: "FeatureCollection", features };
+  }, [area, uploaded.shown, uploaded.list]);
+
+  // One municipality at a time: show its parcels and default to its latest NDVI.
+  const pickArea = (id: string) => {
+    setArea(id);
+    setDateA(""); setDateB(""); setSkipDates([]);
+    for (const shownId of Object.keys(uploaded.shown)) if (shownId !== id) uploaded.toggle(shownId);
+    if (id && !uploaded.shown[id] && !uploaded.loading.includes(id)) uploaded.toggle(id);
+  };
 
   // Classification follows the image shown: "After" date when comparing, else the single image date.
   const classDate = compare ? dateB : dateA;
-  const classRaster = rasters[classDate];
+  const classRaster = area ? undefined : rasters[classDate];
   const classed = useMemo(() => {
     if (!farms || !classRaster) return farms;
     return {
@@ -110,10 +161,9 @@ const Dashboard = () => {
   if (!farms || !filtered || !imagery) return <div className="p-6 text-slate-600">Loading farm data…</div>;
 
   const totalHa = filtered.features.reduce((s, f) => s + f.properties.areaHa, 0);
-  const sceneA = scenes.find((s) => s.date === dateA);
-  const sceneB = scenes.find((s) => s.date === dateB);
-  const before = showImagery ? rasters[dateA] ?? null : null;
-  const after = showImagery && compare ? rasters[dateB] ?? null : null;
+  const before = showImagery ? rasterOf(dateA) ?? null : null;
+  const after = showImagery && compare ? rasterOf(dateB) ?? null : null;
+  const infoDates = [dateA, compare ? dateB : ""].filter(Boolean);
 
   const classNames = [...Object.keys(CLASS_COLORS), ...(filtered.features.some((f) => f.properties.classification === NO_DATA) ? [NO_DATA] : [])];
   const byClass = classNames.map((name) => {
@@ -148,14 +198,21 @@ const Dashboard = () => {
     URL.revokeObjectURL(a.href);
   };
 
+  const reportOptions = (): ReportOptions => {
+    const common = { imagery, orientation, parts, title: repTitle, dates: dates.filter((d) => !skipDates.includes(d)) };
+    return area
+      ? { ...common, farms: areaFarms!, uploaded: { frames: areaNdvi.map((n) => ({ date: n.captured_on, load: () => loadUploadedRaster(n.id, () => downloadNdvi(n)) })) } }
+      : { ...common, farms: filtered };
+  };
+  const reportBlocked = skipDates.length >= dates.length || (area ? !areaFarms || areaFarms.features.length === 0 : filtered.features.length === 0);
   const makeReport = async () => {
     setReporting(true); setReportErr("");
-    try { await downloadReport({ farms: filtered, imagery, orientation, parts, title: repTitle, dates: scenes.map((x) => x.date).filter((d) => !skipDates.includes(d)) }, "ndvi-report"); }
+    try { await downloadReport(reportOptions(), "ndvi-report"); }
     catch (e) { setReportErr(e instanceof Error ? e.message : "Report failed"); }
     finally { setReporting(false); }
   };
   const editReport = () => {
-    setReportDraft({ farms: filtered, imagery, orientation, parts, title: repTitle, dates: scenes.map((x) => x.date).filter((d) => !skipDates.includes(d)) });
+    setReportDraft(reportOptions());
     navigate("/report-editor");
   };
   const selectFarm = (f: Farm | null) => { setSelected(f); if (f) setSheetOpen(true); };
@@ -195,6 +252,26 @@ const Dashboard = () => {
               </div>
             ))}
           </section>
+
+          {uploaded.list.length > 0 && (
+            <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+              <h2 className={label} style={{ color: ACCENT }}>Municipality data</h2>
+              <select className={field} value={area} onChange={(e) => pickArea(e.target.value)} aria-label="Municipality">
+                <option value="">Sta. Cruz farms only</option>
+                {uploaded.list.map((d) => <option key={d.id} value={d.id}>{d.municipality}</option>)}
+              </select>
+              {area && areaInfo && (
+                <>
+                  <p className="text-xs text-slate-500">
+                    {uploaded.loading.includes(area) ? "Loading parcels… " : ""}
+                    {areaInfo.parcels !== null && <>{areaInfo.parcels.toLocaleString()} parcels · {Number(areaInfo.area_ha).toLocaleString()} ha · </>}
+                    green: crops, yellow: barangays (2D map).
+                  </p>
+                  {areaNdvi.length === 0 && <p className="text-xs text-slate-500">No NDVI uploaded for {areaInfo.municipality} yet.</p>}
+                </>
+              )}
+            </section>
+          )}
 
           <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
             <h2 className={label} style={{ color: ACCENT }}>Analytics</h2>
@@ -293,6 +370,18 @@ const Dashboard = () => {
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={showFarms} onChange={(e) => setShowFarms(e.target.checked)} /> Farm boundaries
             </label>
+            {area && areaInfo && (
+              <>
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={showCrops} onChange={(e) => setShowCrops(e.target.checked)} />
+                  <span className="inline-block h-3 w-3 rounded-sm" style={{ background: "#22c55e" }} /> {areaInfo.municipality} crop parcels
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={showBrgys} onChange={(e) => setShowBrgys(e.target.checked)} />
+                  <span className="inline-block h-3 w-3 rounded-sm" style={{ background: "#facc15" }} /> {areaInfo.municipality} barangay boundaries
+                </label>
+              </>
+            )}
             <ul className="space-y-1 pl-6 text-xs text-slate-600">
               {Object.entries(CLASS_COLORS).map(([name, c]) => (
                 <li key={name} className="flex items-center gap-2">
@@ -301,20 +390,8 @@ const Dashboard = () => {
               ))}
             </ul>
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={showImagery} onChange={(e) => setShowImagery(e.target.checked)} /> {imagery.area} NDVI imagery
+              <input type="checkbox" checked={showImagery} onChange={(e) => setShowImagery(e.target.checked)} /> {area && areaInfo ? areaInfo.municipality : imagery.area} NDVI imagery
             </label>
-            {uploaded.list.length > 0 && (
-              <fieldset className="space-y-1 border-t border-slate-100 pt-2">
-                <legend className="text-xs font-semibold text-slate-600">Uploaded parcel datasets</legend>
-                {uploaded.list.map((d) => (
-                  <label key={d.id} className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" checked={!!uploaded.shown[d.id]} disabled={uploaded.loading.includes(d.id)} onChange={() => uploaded.toggle(d.id)} />
-                    {d.municipality}{uploaded.loading.includes(d.id) && <span className="text-xs text-slate-500">Loading…</span>}
-                  </label>
-                ))}
-                <p className="text-[10px] text-slate-400">Green: crop parcels · yellow: barangay boundaries. Shown on the 2D map only.</p>
-              </fieldset>
-            )}
           </section>
 
           <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
@@ -322,7 +399,7 @@ const Dashboard = () => {
             <label className="block text-xs text-slate-500">
               {compare ? "Before (left)" : "Image date"}
               <select className={field} value={dateA} onChange={(e) => setDateA(e.target.value)}>
-                {scenes.map((s) => <option key={s.date} value={s.date}>{s.date}</option>)}
+                {dates.map((d) => <option key={d} value={d}>{d}</option>)}
               </select>
             </label>
             <label className="flex items-center gap-2 text-sm">
@@ -332,7 +409,7 @@ const Dashboard = () => {
               <label className="block text-xs text-slate-500">
                 After (right)
                 <select className={field} value={dateB} onChange={(e) => setDateB(e.target.value)}>
-                  {scenes.map((s) => <option key={s.date} value={s.date}>{s.date}</option>)}
+                  {dates.map((d) => <option key={d} value={d}>{d}</option>)}
                 </select>
               </label>
             )}
@@ -345,14 +422,23 @@ const Dashboard = () => {
               <div className="mt-0.5 flex justify-between text-[10px] text-slate-500"><span>NDVI 0</span><span>1</span></div>
             </div>
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs leading-relaxed text-slate-600">
-              {[sceneA, compare ? sceneB : undefined].filter(Boolean).map((s) => (
-                <p key={s!.date}>
-                  <b className="text-slate-900">{s!.date}</b> · {s!.width}×{s!.height} px · valid pixels {s!.validPct}%
-                </p>
-              ))}
+              {dates.length === 0 && <p>No NDVI uploaded for {areaInfo?.municipality ?? "this area"} yet.</p>}
+              {infoDates.map((d) => {
+                const sc = area ? undefined : scenes.find((x) => x.date === d);
+                const r = area ? rasterOf(d) : undefined;
+                return (
+                  <p key={d}>
+                    <b className="text-slate-900">{d}</b>
+                    {sc && <> · {sc.width}×{sc.height} px · valid pixels {sc.validPct}%</>}
+                    {area && (r ? <> · {r.width}×{r.height} px</> : <> · loading…</>)}
+                  </p>
+                );
+              })}
               <p className="mt-1 text-slate-500">
-                Source: {imagery.product}. Cloud-cover metadata is not included in these files, so cloud filtering is unavailable.
-                The satellite basemap is current Esri imagery, not dated.
+                {area
+                  ? "Source: NDVI GeoTIFFs uploaded by SARAI. Cloud-cover metadata is not included."
+                  : `Source: ${imagery.product}. Cloud-cover metadata is not included in these files, so cloud filtering is unavailable.`}
+                {" "}The satellite basemap is current Esri imagery, not dated.
               </p>
             </div>
           </section>
@@ -367,12 +453,12 @@ const Dashboard = () => {
                 <button key={o} onClick={() => setOrientation(o)} className={`flex-1 rounded-lg border px-2 py-1.5 text-xs font-semibold capitalize ${orientation === o ? "border-emerald-600 bg-emerald-50 text-emerald-800" : "border-slate-300 text-slate-600"}`}>{o}</button>
               ))}
             </div>
-            <input className={field} placeholder={reportTitle(filtered, imagery.area)} value={repTitle} onChange={(e) => setRepTitle(e.target.value)} aria-label="Report title" />
+            <input className={field} placeholder={area ? reportTitle(areaFarms ?? filtered, "", "") : reportTitle(filtered, imagery.area)} value={repTitle} onChange={(e) => setRepTitle(e.target.value)} aria-label="Report title" />
             <fieldset className="space-y-1">
               <legend className="text-xs font-semibold text-slate-600">Image dates to include</legend>
-              {scenes.map((x) => (
-                <label key={x.date} className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={!skipDates.includes(x.date)} onChange={(e) => setSkipDates(e.target.checked ? skipDates.filter((d) => d !== x.date) : [...skipDates, x.date])} /> {x.date}
+              {dates.map((d) => (
+                <label key={d} className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={!skipDates.includes(d)} onChange={(e) => setSkipDates(e.target.checked ? skipDates.filter((x) => x !== d) : [...skipDates, d])} /> {d}
                 </label>
               ))}
             </fieldset>
@@ -384,10 +470,10 @@ const Dashboard = () => {
                 </label>
               ))}
             </fieldset>
-            <button disabled={reporting || filtered.features.length === 0 || skipDates.length >= scenes.length} onClick={makeReport} className="w-full rounded-lg px-3 py-2 text-sm font-bold text-white disabled:opacity-50" style={{ background: ACCENT }}>
+            <button disabled={reporting || reportBlocked} onClick={makeReport} className="w-full rounded-lg px-3 py-2 text-sm font-bold text-white disabled:opacity-50" style={{ background: ACCENT }}>
               {reporting ? "Generating…" : "Download report (PNG)"}
             </button>
-            <button disabled={filtered.features.length === 0 || skipDates.length >= scenes.length} onClick={editReport} className="w-full rounded-lg border border-emerald-600 px-3 py-2 text-sm font-bold text-emerald-800 disabled:opacity-50">
+            <button disabled={reportBlocked} onClick={editReport} className="w-full rounded-lg border border-emerald-600 px-3 py-2 text-sm font-bold text-emerald-800 disabled:opacity-50">
               Edit in editor
             </button>
             {reportErr && <p className="text-xs text-red-600">{reportErr}</p>}
@@ -406,7 +492,7 @@ const Dashboard = () => {
         <main className="relative isolate mx-3 mb-3 min-h-0 flex-1 overflow-hidden rounded-2xl border border-slate-200 md:ml-3">
           {view3d
             ? <FarmMap3D farms={filtered} selected={selected} onSelect={selectFarm} showFarms={showFarms} />
-            : <FarmMap farms={filtered} selected={selected} onSelect={selectFarm} showFarms={showFarms} before={before} after={after} split={split} opacity={opacity} datasets={Object.entries(uploaded.shown).map(([id, geo]) => ({ id, geo }))} />}
+            : <FarmMap farms={filtered} selected={selected} onSelect={selectFarm} showFarms={showFarms} before={before} after={after} split={split} opacity={opacity} datasets={Object.entries(uploaded.shown).map(([id, geo]) => ({ id, geo }))} fitNdvi={!!area} showCrops={showCrops} showBrgys={showBrgys} />}
           <div className="absolute left-3 top-3 z-[1000] flex overflow-hidden rounded-lg border border-slate-300 bg-white text-xs font-bold shadow md:left-auto md:right-16">
             {([["2D satellite", false], ["3D parcels", true]] as const).map(([name, v]) => (
               <button key={name} aria-pressed={view3d === v} onClick={() => setView3d(v)} className={`px-3 py-2 ${view3d === v ? "text-white" : "text-slate-600 hover:bg-slate-50"}`} style={view3d === v ? { background: ACCENT } : undefined}>{name}</button>
