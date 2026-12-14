@@ -4,7 +4,7 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Reveal } from "../../components/motion/Reveal";
 import SiteNav, { type NavLinkDef } from "../../components/layout/SiteNav";
 import { EASE_MOVE, EASE_OUT } from "../../lib/ease";
-import { usePublicDatasets } from "../../hooks/useParcelDatasets";
+import { usePublicDatasets, usePublicNdvi } from "../../hooks/useParcelDatasets";
 import { ACCENT } from "../../lib/farmStyle";
 import { LuMap, LuSatellite, LuArrowLeftRight, LuSearch, LuPenTool } from "react-icons/lu";
 import { SARAI_LOGO } from "../../lib/brand";
@@ -14,11 +14,11 @@ const MLink = motion.create(Link);
 const NAV = [["About", "#about"], ["Tools", "#tools"], ["Coverage", "#coverage"], ["FAQ", "#faq"]];
 
 const TOOLS = [
-  { Icon: LuMap, title: "Farm Boundary Map", body: "Browse every registered parcel on a satellite basemap with owner, crop, area and classification.", to: "/dashboard" },
-  { Icon: LuSatellite, title: "NDVI Imagery", body: "Sentinel-2 vegetation index scenes show crop vigor across the municipality, date by date.", to: "/dashboard" },
-  { Icon: LuArrowLeftRight, title: "Historical Comparison", body: "Swipe between two image dates to see how fields changed across the cropping season.", to: "/dashboard" },
+  { Icon: LuMap, title: "Farm Boundary Map", body: "Browse registered parcels on a satellite basemap, plus the crop and barangay layers of each uploaded municipality, in 2D or 3D.", to: "/dashboard" },
+  { Icon: LuSatellite, title: "NDVI Imagery", body: "Sentinel-2 NDVI images uploaded for each municipality show crop vigor, capture date by capture date.", to: "/dashboard" },
+  { Icon: LuArrowLeftRight, title: "Historical Comparison", body: "Pick any municipality, then swipe between two of its NDVI dates to see how fields changed across the season.", to: "/dashboard" },
   { Icon: LuSearch, title: "Search & Reports", body: "Find a farm by ID or owner, filter by barangay and classification, and export results to CSV.", to: "/dashboard" },
-  { Icon: LuPenTool, title: "Report Editor", body: "Arrange maps, legend and text on a canvas like Canva, then export the report as PNG.", to: "/dashboard" },
+  { Icon: LuPenTool, title: "Report Editor", body: "Generate a multi-date sheet or a Crop Monitoring Outlook per date, arrange it on a canvas, then export it as PNG.", to: "/dashboard" },
 ];
 
 const NAV_LINKS: NavLinkDef[] = [
@@ -30,20 +30,21 @@ const NAV_LINKS: NavLinkDef[] = [
 
 const STEPS = [
   ["Search", "Look up a farm ID, owner or barangay."],
-  ["Inspect", "Open the parcel to see details and NDVI timeline."],
+  ["Inspect", "Pick a municipality, then open a parcel to see its details and NDVI timeline."],
   ["Compare", "Swipe between two satellite dates."],
-  ["Export", "Download the filtered list as CSV."],
+  ["Export", "Download the filtered list as CSV or the NDVI map sheet as PNG."],
 ];
 
 const FAQ = [
-  ["Where does the imagery come from?", "Sentinel-2 satellite scenes, processed into NDVI. The basemap is current Esri imagery and is not dated."],
+  ["Where does the imagery come from?", "Sentinel-2 satellite scenes, processed into NDVI. SARAI staff upload them as GeoTIFFs for each municipality, with the capture date. The basemap is current Esri imagery and is not dated."],
   ["What does the classification mean?", "Parcels are classed by canopy condition: Dense Rice, Sparse Vegetation or Bare Land."],
   ["Can I filter clouds?", "Cloud-cover metadata is not included in the source files, so cloud filtering is unavailable."],
-  ["How do I update the data?", "SARAI staff log in and upload a municipality's shapefile set (Brgys and Crops layers). It appears on the map once the upload completes."],
+  ["How do I update the data?", "SARAI staff log in and upload a municipality's shapefile set (Brgys and Crops layers) and its NDVI GeoTIFFs, one per capture date. They appear on the map once each upload completes."],
 ];
 
 const LandingPage = () => {
   const { list, loaded } = usePublicDatasets();
+  const { rows: ndviRows } = usePublicNdvi();
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<number | null>(0);
@@ -56,6 +57,7 @@ const LandingPage = () => {
     { label: "Farm parcels", value: loaded ? sum((d) => d.parcels).toLocaleString() : "—" },
     { label: "Total area (ha)", value: loaded ? totalHa.toLocaleString(undefined, { maximumFractionDigits: 1 }) : "—" },
     { label: "Barangays", value: loaded ? sum((d) => d.barangays).toLocaleString() : "—" },
+    { label: "NDVI images", value: loaded ? ndviRows.length.toLocaleString() : "—" },
   ];
   const cropMap = new Map<string, { crop: string; parcels: number; ha: number }>();
   for (const d of list) for (const c of d.crops ?? []) {
@@ -124,9 +126,9 @@ const LandingPage = () => {
         </motion.div>
       </section>
 
-      <section className="mx-auto -mt-10 grid max-w-6xl grid-cols-2 gap-4 px-4 md:grid-cols-4">
+      <section className="mx-auto -mt-10 grid max-w-6xl grid-cols-2 gap-4 px-4 md:grid-cols-5">
         {stats.map((s, i) => (
-          <Reveal key={s.label} delay={i * 0.04}>
+          <Reveal key={s.label} delay={i * 0.04} className={i === stats.length - 1 ? "col-span-2 md:col-span-1" : undefined}>
             <div className="h-full rounded-xl border border-slate-200 bg-white p-4 text-center shadow-md sm:p-5">
               <div className="text-2xl font-extrabold tabular-nums sm:text-3xl" style={{ color: ACCENT }}>{s.value}</div>
               <div className="mt-1 text-xs text-slate-500 sm:text-sm">{s.label}</div>

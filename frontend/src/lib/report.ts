@@ -1,135 +1,39 @@
 import bbox from "@turf/bbox";
-import type { Farm, FarmCollection, ImageryIndex } from "../types/farm";
-import { STOPS, farmNdvi, loadRaster, type Raster } from "./ndvi";
+import { STOPS } from "./ndvi";
 import dostLogo from "../data/stacruz/Pic/DOST.png";
 import saraiLogo from "../data/stacruz/Pic/Sarai.png";
 import cityLogo from "../data/stacruz/Pic/Sta_Cruz_Logo.png";
+import {
+  ALL_PARTS, BG, GOLD, GREEN, defaultTitle, fmtDate, loadImg, makeSheet, reportFrames, sceneStats,
+  type ReportLayout, type ReportOptions,
+} from "./reportKit";
+import { buildOutlookLayout } from "./reportOutlook";
 
-export type Orientation = "landscape" | "portrait";
+export { ALL_PARTS, defaultTitle, reportFrames, reportTitle } from "./reportKit";
+export type { Orientation, ReportField, ReportLayout, ReportObject, ReportOptions, ReportParts, ReportTemplate } from "./reportKit";
 
-const GREEN = "#146130";
-const GOLD = "#d4a72c";
-const BG = "#f1f5ee";
-const FONT = "'Segoe UI', Arial, sans-serif";
-
-const loadImg = (src: string) =>
-  new Promise<HTMLImageElement>((res, rej) => {
-    const i = new Image();
-    i.onload = () => res(i);
-    i.onerror = () => rej(new Error(`image failed: ${src.slice(0, 40)}`));
-    i.src = src;
-  });
-
-const fmtDate = (d: string, long: boolean) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", {
-    month: long ? "long" : "short", day: "numeric", year: "numeric", timeZone: "UTC",
-  });
-
-function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
-  const lines: string[] = [];
-  let line = "";
-  for (const w of text.split(/\s+/)) {
-    const t = line ? `${line} ${w}` : w;
-    if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t;
-  }
-  if (line) lines.push(line);
-  return lines;
-}
-
-interface SceneStat { date: string; raster: Raster; mean: number | null; ha: number; count: number }
-
-function sceneStats(date: string, raster: Raster, farms: Farm[]): SceneStat {
-  let sum = 0, px = 0, ha = 0, count = 0;
-  for (const f of farms) {
-    const s = farmNdvi(raster, f);
-    if (s.mean !== null && s.pixels > 0) { sum += s.mean * s.pixels; px += s.pixels; ha += f.properties.areaHa; count++; }
-  }
-  return { date, raster, mean: px ? sum / px : null, ha, count };
-}
-
-export interface ReportParts {
-  logos: boolean;
-  legend: boolean;
-  table: boolean;
-  description: boolean;
-  scale: boolean; // north arrow, scale bar, CRS, city seal
-  footer: boolean;
-}
-export const ALL_PARTS: ReportParts = { logos: true, legend: true, table: true, description: true, scale: true, footer: true };
-
-export interface ReportObject { id: string; label: string; x: number; y: number; w: number; h: number }
-export interface ReportField { key: string; object: string; label: string; value: string; def: string; multiline: boolean }
-export interface ReportLayout { canvas: HTMLCanvasElement; objects: ReportObject[]; fields: ReportField[] }
-
-export interface ReportOptions {
-  farms: FarmCollection;       // already filtered
-  imagery: ImageryIndex;
-  /** NDVI images uploaded for another municipality: replaces the bundled Sta. Cruz scenes and region wording. */
-  uploaded?: { frames: { date: string; load: () => Promise<Raster> }[] };
-  orientation: Orientation;
-  dates?: string[];            // default: all scenes
-  parts?: Partial<ReportParts>; // default: everything
-  title?: string;              // default: from filtered barangay
-  description?: string;        // default: auto-generated summary
-  texts?: Record<string, string>; // per-field overrides, keyed "<object>.<name>"
-}
-
-export function reportTitle(farms: FarmCollection, fallback: string, region = "Marinduque") {
-  const b = [...new Set(farms.features.map((f) => f.properties.barangay).filter(Boolean))];
-  const m = [...new Set(farms.features.map((f) => f.properties.municipality).filter(Boolean))];
-  const place = [b.length === 1 ? `Brgy. ${b[0]}` : b.length > 1 ? `${b.length} barangays` : fallback, m.length === 1 ? m[0] : ""]
-    .filter(Boolean).join(", ");
-  return (region ? `${place}, ${region}` : place).toUpperCase();
-}
-
-export async function buildReportLayout(o: ReportOptions): Promise<ReportLayout> {
-  const scenes = (o.uploaded?.frames ?? o.imagery.scenes.map((s) => ({ date: s.date, load: () => loadRaster(s) })))
-    .filter((s) => !o.dates || o.dates.includes(s.date));
+// Standard template: every selected date on one sheet, with legend, date table, description and scale.
+async function buildStandardLayout(o: ReportOptions): Promise<ReportLayout> {
+  const scenes = reportFrames(o);
   if (!scenes.length) throw new Error("No imagery scenes");
   const farms = o.farms.features;
   const [rasters, logos] = await Promise.all([
     Promise.all(scenes.map((s) => s.load())),
-    Promise.all([dostLogo, saraiLogo, cityLogo].map(loadImg)),
+    Promise.all([dostLogo, saraiLogo, cityLogo].map((s) => loadImg(s))),
   ]);
   const rImgs = await Promise.all(rasters.map((r) => loadImg(r.url)));
   const stats = scenes.map((s, i) => sceneStats(s.date, rasters[i], farms));
   const P = { ...ALL_PARTS, ...o.parts };
-  // Every editable piece of text goes through fld(): it applies an override and records the field for the editor.
-  const fields: ReportField[] = [];
-  const fld = (object: string, name: string, label: string, def: string, multiline = false) => {
-    const key = `${object}.${name}`;
-    const value = o.texts?.[key] ?? def;
-    fields.push({ key, object, label, value, def, multiline });
-    return value;
-  };
-  const title = fld("header", "title", "Title", o.title?.trim() || (o.uploaded ? reportTitle(o.farms, "", "") : reportTitle(o.farms, o.imagery.area)));
-  const first = scenes[0].date, last = scenes[scenes.length - 1].date;
-  const totalHa = farms.reduce((t, f) => t + f.properties.areaHa, 0);
 
   const land = o.orientation === "landscape";
   const W = land ? 3507 : 2480, H = land ? 2480 : 3507;
-  const cv = document.createElement("canvas");
-  cv.width = W; cv.height = H;
-  const ctx = cv.getContext("2d")!;
-  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
-  const objects: ReportObject[] = [];
-  const add = (id: string, label: string, x: number, y: number, w: number, h: number) =>
-    objects.push({ id, label, x: Math.round(x), y: Math.round(y), w: Math.ceil(w), h: Math.ceil(h) });
+  const { canvas, ctx, objects, fields, add, fld, font, text, para, logo, box } = makeSheet(o, W, H);
+
+  const title = fld("header", "title", "Title", defaultTitle(o));
+  const first = scenes[0].date, last = scenes[scenes.length - 1].date;
+  const totalHa = farms.reduce((t, f) => t + f.properties.areaHa, 0);
 
   const M = 60, HEAD = 340, FOOT = 110, GAP = 50;
-  const text = (t: string, x: number, y: number, size: number, color = "#fff", weight = "400", align: CanvasTextAlign = "left") => {
-    ctx.font = `${weight} ${size}px ${FONT}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = "middle";
-    ctx.fillText(t, x, y);
-  };
-  const logo = (img: HTMLImageElement, cx: number, cy: number, r: number) => {
-    ctx.save();
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = "#fff"; ctx.fill();
-    ctx.lineWidth = 8; ctx.strokeStyle = GOLD; ctx.stroke();
-    ctx.clip();
-    const s = (r * 2 * 0.94) / Math.min(img.width, img.height);
-    ctx.drawImage(img, cx - (img.width * s) / 2, cy - (img.height * s) / 2, img.width * s, img.height * s);
-    ctx.restore();
-  };
 
   // Header
   ctx.fillStyle = GREEN; ctx.fillRect(0, 0, W, HEAD);
@@ -139,19 +43,19 @@ export async function buildReportLayout(o: ReportOptions): Promise<ReportLayout>
   if (P.logos) { logo(logos[0], M + R, cy, R); logo(logos[1], W - M - R, cy, R); }
   const inset = P.logos ? M + R * 2 + 60 : M;
   const tx = inset, tw = W - 2 * inset;
-  let tsz = land ? 110 : 90;
-  ctx.font = `800 ${tsz}px ${FONT}`;
-  while (ctx.measureText(title).width > tw && tsz > 40) { tsz -= 4; ctx.font = `800 ${tsz}px ${FONT}`; }
-  text(title, tx, cy - 40, tsz, "#fff", "800");
-  text(fld("header", "subtitle", "Subtitle", `Standing crop NDVI monitoring  |  Sentinel-2  |  ${fmtDate(first, true)}${first !== last ? ` – ${fmtDate(last, true)}` : ""}`), tx, cy + 70, land ? 56 : 46);
+  text(title, tx, cy - 40, land ? 110 : 90, "#fff", "800", "left", tw);
+  text(fld("header", "subtitle", "Subtitle", `Standing crop NDVI monitoring  |  Sentinel-2  |  ${fmtDate(first, true)}${first !== last ? ` – ${fmtDate(last, true)}` : ""}`), tx, cy + 70, land ? 56 : 46, "#fff", "400", "left", tw);
 
   // Footer
   const FT = P.footer ? FOOT : 0;
   if (P.footer) {
-  ctx.fillStyle = GREEN; ctx.fillRect(0, H - FOOT, W, FOOT);
-  add("footer", "Footer", 0, H - FOOT, W, FOOT);
-  text(fld("footer", "left", "Left text", `${title}  |  Sentinel-2 NDVI time series  |  Generated ${fmtDate(new Date().toISOString().slice(0, 10), false)}`), M, H - FOOT / 2, 42);
-  text(fld("footer", "right", "Right text", "SARAI MIMAROPA"), W - M, H - FOOT / 2, 46, GOLD, "700", "right");
+    ctx.fillStyle = GREEN; ctx.fillRect(0, H - FOOT, W, FOOT);
+    add("footer", "Footer", 0, H - FOOT, W, FOOT);
+    const right = fld("footer", "right", "Right text", "SARAI MIMAROPA");
+    font(46, "700");
+    const rw = ctx.measureText(right).width;
+    text(fld("footer", "left", "Left text", `${title}  |  Sentinel-2 NDVI time series  |  Generated ${fmtDate(new Date().toISOString().slice(0, 10), false)}`), M, H - FOOT / 2, 42, "#fff", "400", "left", W - 2 * M - rw - 60);
+    text(right, W - M, H - FOOT / 2, 46, GOLD, "700", "right");
   }
 
   // Layout rects
@@ -168,17 +72,10 @@ export async function buildReportLayout(o: ReportOptions): Promise<ReportLayout>
     ? { x: W - M - SIDE, y: top, w: SIDE, h: bottom - top }
     : { x: M, y: mapsRect.y + mapsRect.h + GAP, w: W - 2 * M, h: bottom - (mapsRect.y + mapsRect.h + GAP) };
 
-  const box = (x: number, y: number, w: number, h: number, head: string) => {
-    ctx.fillStyle = "#fff"; ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = "#cbd5c8"; ctx.lineWidth = 3; ctx.strokeRect(x, y, w, h);
-    ctx.fillStyle = GREEN; ctx.fillRect(x, y, w, 80);
-    text(head, x + 30, y + 40, 40, "#fff", "700");
-  };
-
   // Map projection shared by all panels
   const [w0, s0, e0, n0] = bbox(o.farms);
   const k = Math.cos((((s0 + n0) / 2) * Math.PI) / 180);
-  const gw = (e0 - w0) * k, gh = n0 - s0;
+  const gw = Math.max((e0 - w0) * k, 1e-9), gh = Math.max(n0 - s0, 1e-9);
 
   const mapCols = scenes.length <= 1 ? 1 : scenes.length <= 4 ? 2 : 3;
   const mapRows = Math.ceil(scenes.length / mapCols);
@@ -188,10 +85,19 @@ export async function buildReportLayout(o: ReportOptions): Promise<ReportLayout>
 
   stats.forEach((st, i) => {
     const x = mapsRect.x + (i % mapCols) * (cw + GAP), y = mapsRect.y + Math.floor(i / mapCols) * (ch + GAP);
-    box(x, y, cw, ch, fld(`map-${st.date}`, "head", "Heading", fmtDate(st.date, true).toUpperCase()));
+    const head = fld(`map-${st.date}`, "head", "Heading", fmtDate(st.date, true).toUpperCase());
+    const mean = fld(`map-${st.date}`, "mean", "Mean label", `Farm mean NDVI  ${st.mean === null ? "n/a" : st.mean.toFixed(2)}`);
+    box(x, y, cw, ch, "");
     add(`map-${st.date}`, `Map ${fmtDate(st.date, false)}`, x, y, cw, ch);
-    text(fld(`map-${st.date}`, "mean", "Mean label", `Farm mean NDVI  ${st.mean === null ? "n/a" : st.mean.toFixed(2)}`), x + cw - 30, y + 40, 40, GOLD, "700", "right");
-    const ix = x + 3, iy = y + 80, iw = cw - 6, ih = ch - 83, pad = 24;
+    // Heading and mean share the bar: shrink both to fit; when the cell is too narrow the mean moves below the bar.
+    font(40, "700");
+    const hw = ctx.measureText(head).width, mw = ctx.measureText(mean).width;
+    const sideBySide = hw + mw + 80 <= cw - 60;
+    text(head, x + 30, y + 40, 40, "#fff", "700", "left", sideBySide ? hw + 4 : cw - 60);
+    if (sideBySide) text(mean, x + cw - 30, y + 40, 40, GOLD, "700", "right", cw - 60 - hw - 40);
+    const bar = sideBySide ? 80 : 130;
+    if (!sideBySide) { ctx.fillStyle = GREEN; ctx.fillRect(x, y + 80, cw, 50); text(mean, x + 30, y + 105, 34, GOLD, "700", "left", cw - 60); }
+    const ix = x + 3, iy = y + bar, iw = cw - 6, ih = ch - bar - 3, pad = 24;
     ctx.fillStyle = BG; ctx.fillRect(ix, iy, iw, ih);
     const sc = Math.min((iw - 2 * pad) / gw, (ih - 2 * pad) / gh);
     const ox = ix + (iw - gw * sc) / 2, oy = iy + (ih - gh * sc) / 2;
@@ -219,10 +125,24 @@ export async function buildReportLayout(o: ReportOptions): Promise<ReportLayout>
     ctx.restore();
   });
 
-  // Side panels
+  // Side panels. Heights are planned up front so the boxes can never run into each other.
   const legendH = 300;
-  const rowH = 62;
-  const tableH = 80 + 70 + rowH * (stats.length + 0) + 30;
+  const keyH = land ? 420 : 380;
+  const DESC_MIN = 360;
+  const colW = !land && col1On && col2On ? (sideRect.w - GAP) / 2 : sideRect.w;
+  const c1x = sideRect.x, c2x = !land && col1On && col2On ? sideRect.x + colW + GAP : sideRect.x;
+
+  // Rows shrink (down to 44 px) and, past that, the list is cut with a "+N more" line.
+  const tableAvail = land
+    ? sideRect.h - (P.legend ? legendH + GAP : 0) - (P.description ? DESC_MIN + GAP : 0) - (P.scale ? keyH + GAP : 0) - GAP
+    : sideRect.h - (P.legend ? legendH + GAP : 0);
+  const bodyH = Math.max(0, tableAvail - 80 - 70 - 30);
+  const fitRows = Math.max(1, Math.floor(bodyH / 44));
+  const cut = stats.length > fitRows;
+  const shown = cut ? fitRows - 1 : stats.length;
+  const rowH = Math.min(62, Math.max(40, bodyH / Math.max(1, shown + (cut ? 1 : 0))));
+  const tableH = 80 + 70 + rowH * (shown + (cut ? 1 : 0)) + 30;
+
   const autoDesc =
     `This report summarizes standing-crop vigour for ${title.replace(/, MARINDUQUE$/, "")} using Sentinel-2 NDVI ` +
     `imagery from ${fmtDate(first, true)}${first !== last ? ` to ${fmtDate(last, true)}` : ""}. ` +
@@ -234,12 +154,7 @@ export async function buildReportLayout(o: ReportOptions): Promise<ReportLayout>
       : "");
   const descText = fld("desc", "body", "Text", o.description?.trim() || autoDesc, true);
   const descSize = land ? 38 : 40;
-  ctx.font = `400 ${descSize}px ${FONT}`;
 
-  // columns: landscape = one stacked column; portrait = two columns
-  const twoCols = !land && col1On && col2On;
-  const colW = twoCols ? (sideRect.w - GAP) / 2 : sideRect.w;
-  const c1x = sideRect.x, c2x = twoCols ? sideRect.x + colW + GAP : sideRect.x;
   const drawLegend = (x: number, y: number) => {
     box(x, y, colW, legendH, fld("legend", "head", "Heading", "NDVI & FARM LEGEND"));
     add("legend", "Legend", x, y, colW, legendH);
@@ -249,65 +164,68 @@ export async function buildReportLayout(o: ReportOptions): Promise<ReportLayout>
     ctx.fillStyle = g; ctx.fillRect(gx, gy, gwid, 56);
     ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 2; ctx.strokeRect(gx, gy, gwid, 56);
     [0, 0.2, 0.4, 0.6, 0.8, 1].forEach((v) => text(v.toFixed(1), gx + v * gwid, gy + 90, 30, "#334155", "400", v === 0 ? "left" : v === 1 ? "right" : "center"));
-    text(fld("legend", "low", "Low end label", "Low vigour / bare"), gx, gy + 135, 30, "#475569");
-    text(fld("legend", "high", "High end label", "Dense healthy crop"), gx + gwid, gy + 135, 30, "#475569", "400", "right");
+    const half = gwid / 2 - 20;
+    text(fld("legend", "low", "Low end label", "Low vigour / bare"), gx, gy + 135, 30, "#475569", "400", "left", half);
+    text(fld("legend", "high", "High end label", "Dense healthy crop"), gx + gwid, gy + 135, 30, "#475569", "400", "right", half);
     ctx.strokeStyle = "#146130"; ctx.lineWidth = 5; ctx.strokeRect(gx, gy + 165, 70, 38);
     ctx.fillStyle = "#fff"; ctx.fillRect(gx + 3, gy + 168, 64, 32);
     ctx.strokeStyle = "#fff"; ctx.lineWidth = 4; ctx.strokeRect(gx + 3, gy + 168, 64, 32);
     ctx.strokeStyle = "#475569"; ctx.lineWidth = 2; ctx.strokeRect(gx, gy + 165, 70, 38);
-    text(fld("legend", "parcels", "Parcels label", `Farm parcels (${farms.length.toLocaleString()}) — white outline`), gx + 95, gy + 184, 32, "#334155");
+    text(fld("legend", "parcels", "Parcels label", `Farm parcels (${farms.length.toLocaleString()}) — white outline`), gx + 95, gy + 184, 32, "#334155", "400", "left", gwid - 95);
   };
   const drawTable = (x: number, y: number) => {
     box(x, y, colW, tableH, fld("table", "head", "Heading", "FARMS WITH STANDING CROP REPORT"));
     add("table", "Table", x, y, colW, tableH);
     const cx = [x + 30, x + colW * 0.62, x + colW - 30];
-    text(fld("table", "c1", "Column 1", "Date"), cx[0], y + 120, 32, "#0f172a", "700");
-    text(fld("table", "c2", "Column 2", "Total area"), cx[1], y + 120, 32, "#0f172a", "700", "right");
-    text(fld("table", "c3", "Column 3", "Farm count"), cx[2], y + 120, 32, "#0f172a", "700", "right");
-    stats.forEach((s, i) => {
+    text(fld("table", "c1", "Column 1", "Date"), cx[0], y + 120, 32, "#0f172a", "700", "left", colW * 0.3);
+    text(fld("table", "c2", "Column 2", "Total area"), cx[1], y + 120, 32, "#0f172a", "700", "right", colW * 0.3);
+    text(fld("table", "c3", "Column 3", "Farm count"), cx[2], y + 120, 32, "#0f172a", "700", "right", colW * 0.3);
+    stats.slice(0, shown).forEach((s, i) => {
       const ry = y + 150 + i * rowH;
       if (i % 2) { ctx.fillStyle = "#f1f5f0"; ctx.fillRect(x + 4, ry, colW - 8, rowH); }
-      text(fmtDate(s.date, false), cx[0], ry + rowH / 2, 32, "#1e293b");
-      text(`${s.ha.toFixed(2)} Ha`, cx[1], ry + rowH / 2, 32, "#1e293b", "400", "right");
-      text(String(s.count), cx[2], ry + rowH / 2, 32, "#1e293b", "400", "right");
+      text(fmtDate(s.date, false), cx[0], ry + rowH / 2, 32, "#1e293b", "400", "left", colW * 0.5);
+      text(`${s.ha.toFixed(2)} Ha`, cx[1], ry + rowH / 2, 32, "#1e293b", "400", "right", colW * 0.3);
+      text(String(s.count), cx[2], ry + rowH / 2, 32, "#1e293b", "400", "right", colW * 0.2);
     });
+    if (cut) text(`+ ${stats.length - shown} more dates`, cx[0], y + 150 + shown * rowH + rowH / 2, 30, "#64748b", "400", "left", colW - 60);
   };
   const drawDesc = (x: number, y: number, h: number) => {
     box(x, y, colW, h, fld("desc", "head", "Heading", "ABOUT THIS REPORT"));
     add("desc", "Description", x, y, colW, h);
-    ctx.font = `400 ${descSize}px ${FONT}`;
-    wrap(ctx, descText, colW - 60).forEach((l, i) => text(l, x + 30, y + 80 + 50 + i * (descSize * 1.4), descSize, "#1e293b"));
+    para(descText, x + 30, y + 80 + 40, colW - 60, h - 80 - 40 - 30, descSize);
   };
   const drawKey = (x: number, y: number, h: number) => {
     ctx.fillStyle = "#fff"; ctx.fillRect(x, y, colW, h);
     add("key", "Scale & seal", x, y, colW, h);
     ctx.strokeStyle = "#cbd5c8"; ctx.lineWidth = 3; ctx.strokeRect(x, y, colW, h);
-    // logo + north arrow + scale bar
-    const lr = Math.min(130, h / 2 - 30);
-    logo(logos[2], x + lr + 40, y + h / 2, lr);
-    const nx = x + lr * 2 + 130, ny = y + 40;
+    // seal + north arrow + scale bar, all above the two text lines at the bottom
+    const textH = 100, artH = h - textH;
+    const lr = Math.max(40, Math.min(130, artH / 2 - 20));
+    logo(logos[2], x + lr + 40, y + artH / 2, lr);
+    const nx = x + lr * 2 + 130, ny = y + Math.max(20, (artH - 150) / 2);
     ctx.fillStyle = "#0f172a";
     ctx.beginPath(); ctx.moveTo(nx, ny); ctx.lineTo(nx + 36, ny + 110); ctx.lineTo(nx, ny + 85); ctx.lineTo(nx - 36, ny + 110); ctx.closePath(); ctx.fill();
     text("N", nx, ny + 140, 36, "#0f172a", "700", "center");
-    const nice = [20, 50, 100, 200, 500, 1000, 2000].find((m) => m / mpp >= 150) ?? 2000;
-    const bw = nice / mpp, bx = nx + 90, by = y + h / 2 + 10;
+    const bx = nx + 90, room = x + colW - 40 - bx;
+    const nice = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].find((m) => m / mpp >= 150 && m / mpp <= room)
+      ?? [...[20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]].reverse().find((m) => m / mpp <= room) ?? 20;
+    const bw = Math.min(nice / mpp, room), by = y + artH / 2 + 10;
     ctx.fillStyle = "#000"; ctx.fillRect(bx, by, bw / 2, 24);
     ctx.fillStyle = "#fff"; ctx.fillRect(bx + bw / 2, by, bw / 2, 24);
     ctx.strokeStyle = "#000"; ctx.lineWidth = 3; ctx.strokeRect(bx, by, bw, 24);
     text("0", bx, by - 24, 28, "#000", "400", "center");
-    text(`${nice} m`, bx + bw, by - 24, 28, "#000", "400", "center");
-    text(fld("key", "crs", "Coordinate system", "CRS: WGS 84 (EPSG:4326)"), x + 40, y + h - 70, 28, "#475569");
-    text(fld("key", "imagery", "Imagery source", o.uploaded ? "Imagery: uploaded NDVI GeoTIFF" : `Imagery: ${o.imagery.product.split(",")[0]}`), x + 40, y + h - 32, 28, "#475569");
+    text(nice >= 1000 ? `${nice / 1000} km` : `${nice} m`, bx + bw, by - 24, 28, "#000", "400", "center");
+    text(fld("key", "crs", "Coordinate system", "CRS: WGS 84 (EPSG:4326)"), x + 40, y + h - 70, 28, "#475569", "400", "left", colW - 80);
+    text(fld("key", "imagery", "Imagery source", o.uploaded ? "Imagery: uploaded NDVI GeoTIFF" : `Imagery: ${o.imagery.product.split(",")[0]}`), x + 40, y + h - 32, 28, "#475569", "400", "left", colW - 80);
   };
 
   if (anySide) {
-    const keyH = land ? 420 : 380;
+    const bottomY = sideRect.y + sideRect.h;
     if (land) {
-      // stacked column; description takes the leftover height
       let y = sideRect.y;
       if (P.legend) { drawLegend(c1x, y); y += legendH + GAP; }
       if (P.table) { drawTable(c1x, y); y += tableH + GAP; }
-      const rest = sideRect.y + sideRect.h - y;
+      const rest = bottomY - y;
       if (P.description) {
         const dh = P.scale ? rest - keyH - GAP : rest;
         drawDesc(c1x, y, dh); y += dh + GAP;
@@ -325,18 +243,32 @@ export async function buildReportLayout(o: ReportOptions): Promise<ReportLayout>
       } else if (P.scale) drawKey(x2, sideRect.y, keyH);
     }
   }
-  return { canvas: cv, objects, fields };
+  return { canvas, objects, fields };
 }
 
-export async function downloadReport(o: ReportOptions, name = "ndvi-report") {
-  const cv = (await buildReportLayout(o)).canvas;
+export const buildReportLayout = (o: ReportOptions): Promise<ReportLayout> =>
+  o.template === "outlook" ? buildOutlookLayout(o) : buildStandardLayout(o);
+
+const saveCanvas = async (cv: HTMLCanvasElement, file: string) => {
   const blob = await new Promise<Blob | null>((r) => cv.toBlob(r, "image/png"));
   if (!blob) throw new Error("PNG export failed");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `${name}-${o.orientation}.png`;
+  a.download = file;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+/** Standard: one PNG. Outlook: one PNG per selected date (the browser may ask to allow several downloads). */
+export async function downloadReport(o: ReportOptions, name = "ndvi-report") {
+  if (o.template !== "outlook") {
+    await saveCanvas((await buildReportLayout(o)).canvas, `${name}-${o.orientation}.png`);
+    return;
+  }
+  for (const f of reportFrames(o)) {
+    await saveCanvas((await buildOutlookLayout({ ...o, dates: [f.date] })).canvas, `${name}-outlook-${f.date}.png`);
+    await new Promise((r) => setTimeout(r, 400));
+  }
 }
 
 // Hand-off from Dashboard to the editor page (lost on refresh by design).

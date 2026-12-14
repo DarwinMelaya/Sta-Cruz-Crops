@@ -13,7 +13,7 @@ const RAMP = STOPS.map(([v, c]) => [v, rgb(c)] as const);
 
 export const NDVI_GRADIENT = `linear-gradient(to right, ${STOPS.map(([v, c]) => `${c} ${v * 100}%`).join(", ")})`;
 
-function color(v: number): [number, number, number] {
+export function ndviColor(v: number): [number, number, number] {
   const x = Math.min(1, Math.max(0, v));
   for (let i = 1; i < RAMP.length; i++) {
     if (x <= RAMP[i][0]) {
@@ -48,7 +48,7 @@ async function toRaster(tif: GeoTIFF): Promise<Raster> {
   const data = ctx.createImageData(width, height);
   band.forEach((v, i) => {
     if (!Number.isFinite(v)) return; // NoData stays transparent
-    const [r, g, b] = color(v);
+    const [r, g, b] = ndviColor(v);
     data.data.set([r, g, b, 255], i * 4);
   });
   ctx.putImageData(data, 0, 0);
@@ -77,8 +77,12 @@ export const loadUploadedRaster = (key: string, fetchBytes: () => Promise<ArrayB
 export const ndviClass = (mean: number | null) =>
   mean === null ? "No data" : mean < 0.2 ? "Bare Land" : mean < 0.4 ? "Sparse Vegetation" : "Dense Rice";
 
+/** NDVI at or above this counts as standing crop (below it: bare land). */
+export const CROP_MIN = 0.2;
+
 export interface FarmNdvi {
   mean: number | null;
+  cropPx: number; // pixels inside the farm with NDVI >= CROP_MIN
   min: number | null;
   max: number | null;
   pixels: number;
@@ -94,14 +98,14 @@ export function farmNdvi(r: Raster, farm: Farm): FarmNdvi {
   const c1 = Math.min(r.width - 1, Math.floor((fe - west) / dx));
   const r0 = Math.max(0, Math.floor((north - fn) / dy));
   const r1 = Math.min(r.height - 1, Math.floor((north - fs) / dy));
-  let sum = 0, n = 0, min = Infinity, max = -Infinity;
+  let sum = 0, n = 0, crop = 0, min = Infinity, max = -Infinity;
   for (let row = r0; row <= r1; row++) {
     for (let col = c0; col <= c1; col++) {
       const v = r.values[row * r.width + col];
       if (!Number.isFinite(v)) continue;
       if (!inside([west + (col + 0.5) * dx, north - (row + 0.5) * dy], farm)) continue;
-      sum += v; n++; min = Math.min(min, v); max = Math.max(max, v);
+      sum += v; n++; if (v >= CROP_MIN) crop++; min = Math.min(min, v); max = Math.max(max, v);
     }
   }
-  return n ? { mean: sum / n, min, max, pixels: n } : { mean: null, min: null, max: null, pixels: 0 };
+  return n ? { mean: sum / n, cropPx: crop, min, max, pixels: n } : { mean: null, cropPx: 0, min: null, max: null, pixels: 0 };
 }

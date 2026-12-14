@@ -17,7 +17,7 @@ import FarmHistory from "../../components/map/FarmHistory";
 import { Donut, HBars, Histogram } from "../../components/charts/Charts";
 import SiteNav from "../../components/layout/SiteNav";
 import SwipeHandle from "../../components/map/SwipeHandle";
-import { ALL_PARTS, downloadReport, reportTitle, setReportDraft, type Orientation, type ReportOptions, type ReportParts } from "../../lib/report";
+import { ALL_PARTS, downloadReport, reportTitle, setReportDraft, type Orientation, type ReportOptions, type ReportParts, type ReportTemplate } from "../../lib/report";
 
 const field =
   "w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20";
@@ -66,6 +66,7 @@ const Dashboard = () => {
   const [opacity, setOpacity] = useState(0.85);
   const [split, setSplit] = useState(50);
   const [rasters, setRasters] = useState<Record<string, Raster>>({});
+  const [template, setTemplate] = useState<ReportTemplate>("standard");
   const [orientation, setOrientation] = useState<Orientation>("landscape");
   const [parts, setParts] = useState<ReportParts>(ALL_PARTS);
   const [skipDates, setSkipDates] = useState<string[]>([]);
@@ -200,9 +201,9 @@ const Dashboard = () => {
   };
 
   const reportOptions = (): ReportOptions => {
-    const common = { imagery, orientation, parts, title: repTitle, dates: dates.filter((d) => !skipDates.includes(d)) };
+    const common = { imagery, template, orientation, parts, title: repTitle, dates: dates.filter((d) => !skipDates.includes(d)) };
     return area
-      ? { ...common, farms: areaFarms!, uploaded: { frames: areaNdvi.map((n) => ({ date: n.captured_on, load: () => loadUploadedRaster(n.id, () => downloadNdvi(n)) })) } }
+      ? { ...common, farms: areaFarms!, uploaded: { brgys: uploaded.shown[area]?.brgys, frames: areaNdvi.map((n) => ({ date: n.captured_on, load: () => loadUploadedRaster(n.id, () => downloadNdvi(n)) })) } }
       : { ...common, farms: filtered };
   };
   const reportBlocked = skipDates.length >= dates.length || (area ? !areaFarms || areaFarms.features.length === 0 : filtered.features.length === 0);
@@ -447,8 +448,15 @@ const Dashboard = () => {
           <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
             <h2 className={label} style={{ color: ACCENT }}>Generate report</h2>
             <p className="text-xs text-slate-500">
-              Map-sheet image (PNG) like the QGIS layout: one NDVI map per image date, legend, date table, scale bar and a short description. Uses current filters.
+              {template === "outlook"
+                ? "Crop Monitoring Outlook: one sheet per image date with the NDVI map, barangay names, standing-crop donut, description and location map. The editor opens the first checked date."
+                : "Multi-date sheet: one NDVI map per image date, legend, date table, scale bar and a short description. Uses current filters."}
             </p>
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="Report template">
+              {([["standard", "Multi-date sheet"], ["outlook", "Crop Monitoring Outlook"]] as const).map(([v, name]) => (
+                <button key={v} aria-pressed={template === v} onClick={() => setTemplate(v)} className={`rounded-lg border px-2 py-1.5 text-xs font-semibold ${template === v ? "border-emerald-600 bg-emerald-50 text-emerald-800" : "border-slate-300 text-slate-600"}`}>{name}</button>
+              ))}
+            </div>
             <div className="flex gap-2">
               {(["landscape", "portrait"] as const).map((o) => (
                 <button key={o} onClick={() => setOrientation(o)} className={`flex-1 rounded-lg border px-2 py-1.5 text-xs font-semibold capitalize ${orientation === o ? "border-emerald-600 bg-emerald-50 text-emerald-800" : "border-slate-300 text-slate-600"}`}>{o}</button>
@@ -463,16 +471,16 @@ const Dashboard = () => {
                 </label>
               ))}
             </fieldset>
-            <fieldset className="grid grid-cols-2 gap-1">
+            {template === "standard" && <fieldset className="grid grid-cols-2 gap-1">
               <legend className="mb-1 text-xs font-semibold text-slate-600">Include</legend>
               {([["logos", "Logos"], ["legend", "Legend"], ["table", "Date table"], ["description", "Description"], ["scale", "Scale, north, seal"], ["footer", "Footer"]] as const).map(([k, label]) => (
                 <label key={k} className="flex items-center gap-2 text-sm">
                   <input type="checkbox" checked={parts[k]} onChange={(e) => setParts({ ...parts, [k]: e.target.checked })} /> {label}
                 </label>
               ))}
-            </fieldset>
+            </fieldset>}
             <button disabled={reporting || reportBlocked} onClick={makeReport} className="w-full rounded-lg px-3 py-2 text-sm font-bold text-white disabled:opacity-50" style={{ background: ACCENT }}>
-              {reporting ? "Generating…" : "Download report (PNG)"}
+              {reporting ? "Generating…" : template === "outlook" ? "Download report (PNG per date)" : "Download report (PNG)"}
             </button>
             <button disabled={reportBlocked} onClick={editReport} className="w-full rounded-lg border border-emerald-600 px-3 py-2 text-sm font-bold text-emerald-800 disabled:opacity-50">
               Edit in editor
