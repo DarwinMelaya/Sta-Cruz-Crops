@@ -30,6 +30,7 @@ interface Props {
   datasets?: { id: string; geo: DatasetGeo }[]; // uploaded municipality layers
   showCrops?: boolean;
   showBrgys?: boolean;
+  cropColors?: FarmCollection | null; // uploaded parcels classified by NDVI for the chosen date; replaces the plain green crops
 }
 
 const colorExpr = [
@@ -40,21 +41,22 @@ const colorExpr = [
 
 const NO_DATASETS: { id: string; geo: DatasetGeo }[] = [];
 
-export default function FarmMap3D({ farms, selected, onSelect, showFarms, datasets = NO_DATASETS, showCrops = true, showBrgys = true }: Props) {
+export default function FarmMap3D({ farms, selected, onSelect, showFarms, datasets = NO_DATASETS, showCrops = true, showBrgys = true, cropColors = null }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const readyRef = useRef(false);
-  const latest = useRef({ farms, selected, onSelect, showFarms, datasets, showCrops, showBrgys });
+  const latest = useRef({ farms, selected, onSelect, showFarms, datasets, showCrops, showBrgys, cropColors });
 
   // Push data, visibility, selection and camera into the map; safe to call before load (no-op).
   const sync = () => {
     const map = mapRef.current;
     if (!map || !readyRef.current) return;
-    const { farms, selected, showFarms, datasets, showCrops, showBrgys } = latest.current;
+    const { farms, selected, showFarms, datasets, showCrops, showBrgys, cropColors } = latest.current;
     (map.getSource(SRC) as GeoJSONSource).setData(farms);
-    const crops = merge(datasets.map((d) => d.geo.crops)), brgys = merge(datasets.map((d) => d.geo.brgys));
+    const crops = cropColors ? (cropColors as unknown as FeatureCollection<Geometry, GeoProps>) : merge(datasets.map((d) => d.geo.crops)), brgys = merge(datasets.map((d) => d.geo.brgys));
     (map.getSource(CROPS_SRC) as GeoJSONSource).setData(crops);
     (map.getSource(BRGYS_SRC) as GeoJSONSource).setData(brgys);
+    map.setPaintProperty("ds-crops-extrusion", "fill-extrusion-color", cropColors ? colorExpr : "#22c55e");
     map.setLayoutProperty("ds-crops-extrusion", "visibility", showCrops ? "visible" : "none");
     map.setLayoutProperty("ds-brgys-outline", "visibility", showBrgys ? "visible" : "none");
     for (const id of ["farm-extrusion", "farm-outline"]) map.setLayoutProperty(id, "visibility", showFarms ? "visible" : "none");
@@ -131,9 +133,9 @@ export default function FarmMap3D({ farms, selected, onSelect, showFarms, datase
   }, []);
 
   useEffect(() => {
-    latest.current = { farms, selected, onSelect, showFarms, datasets, showCrops, showBrgys };
+    latest.current = { farms, selected, onSelect, showFarms, datasets, showCrops, showBrgys, cropColors };
     sync();
-  }, [farms, selected, onSelect, showFarms, datasets, showCrops, showBrgys]);
+  }, [farms, selected, onSelect, showFarms, datasets, showCrops, showBrgys, cropColors]);
 
   return <div ref={host} className="h-full w-full" />;
 }

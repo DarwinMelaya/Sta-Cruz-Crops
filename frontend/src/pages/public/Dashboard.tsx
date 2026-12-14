@@ -131,6 +131,15 @@ const Dashboard = () => {
   // Classification follows the image shown: "After" date when comparing, else the single image date.
   const classDate = compare ? dateB : dateA;
   const classRaster = area ? undefined : rasters[classDate];
+  // 3D view: the uploaded municipality's parcels take the NDVI class of the chosen date (same classes as the Sta. Cruz farms).
+  const areaRaster = area ? rasterOf(classDate) : undefined;
+  const areaClassed = useMemo<FarmCollection | null>(() => {
+    if (!view3d || !areaFarms || !areaRaster) return null;
+    return {
+      ...areaFarms,
+      features: areaFarms.features.map((f) => ({ ...f, properties: { ...f.properties, classification: ndviClass(farmNdvi(areaRaster, f).mean) } })),
+    };
+  }, [view3d, areaFarms, areaRaster]);
   const classed = useMemo(() => {
     if (!farms || !classRaster) return farms;
     return {
@@ -500,7 +509,7 @@ const Dashboard = () => {
 
         <main className="relative isolate mx-3 mb-3 min-h-0 flex-1 overflow-hidden rounded-2xl border border-slate-200 md:ml-3">
           {view3d
-            ? <FarmMap3D farms={filtered} selected={selected} onSelect={selectFarm} showFarms={showFarms} datasets={datasets} showCrops={showCrops} showBrgys={showBrgys} />
+            ? <FarmMap3D farms={filtered} selected={selected} onSelect={selectFarm} showFarms={showFarms} datasets={datasets} showCrops={showCrops} showBrgys={showBrgys} cropColors={areaClassed} />
             : <FarmMap farms={filtered} selected={selected} onSelect={selectFarm} showFarms={showFarms} before={before} after={after} split={split} opacity={opacity} datasets={datasets} fitNdvi={!!area} showCrops={showCrops} showBrgys={showBrgys} />}
           <div className="absolute left-3 top-3 z-[1000] flex overflow-hidden rounded-lg border border-slate-300 bg-white text-xs font-bold shadow md:left-auto md:right-16">
             {([["2D satellite", false], ["3D parcels", true]] as const).map(([name, v]) => (
