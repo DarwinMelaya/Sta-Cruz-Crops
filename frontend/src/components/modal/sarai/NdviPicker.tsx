@@ -32,7 +32,7 @@ const NdviPicker = ({ items, onChange, busy }: Props) => {
       {items.map((n, i) => (
         <div key={i} className="flex items-center gap-2 text-sm">
           <span className="min-w-0 flex-1 truncate" title={n.file.name}>{n.file.name}</span>
-          <label className="flex items-center gap-1 text-xs text-emerald-900/70">
+          <label className="flex items-center gap-1 text-xs text-slate-600">
             Captured
             <input
               type="date"

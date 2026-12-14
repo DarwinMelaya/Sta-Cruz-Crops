@@ -13,6 +13,7 @@ import { usePublicNdvi, useSaraiDatasets, type DatasetRow } from "../../hooks/us
 
 const mb = (n: number) => `${(n / 1024 / 1024).toFixed(2)} MB`;
 const th = "px-4 py-3 text-xs font-bold uppercase tracking-wide";
+const btn = "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold md:min-h-0";
 
 const SaraiParcels = () => {
   const token = getUser()?.token;
@@ -36,6 +37,26 @@ const SaraiParcels = () => {
     }
   };
 
+  const ndviDates = (id: string) => ndviRows.filter((n) => n.dataset_id === id).map((n) => n.captured_on);
+  const status = (r: DatasetRow) => r.parcels === null
+    ? <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">Needs stats</span>
+    : <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">Ready</span>;
+  const actions = (r: DatasetRow, wide: boolean) => (
+    <div className={wide ? "flex justify-end gap-2" : "flex flex-wrap gap-2"}>
+      {r.parcels === null && (
+        <button onClick={() => computeFor(r.id)} disabled={computing !== null} className={`${btn} border border-slate-300 text-slate-700 hover:bg-emerald-50 disabled:opacity-50`}>
+          <LuRefreshCw aria-hidden className={computing === r.id ? "animate-spin" : ""} />{computing === r.id ? "Computing…" : "Compute stats"}
+        </button>
+      )}
+      <button onClick={() => setAddingNdvi(r)} className={`${btn} border border-slate-300 text-slate-700 hover:bg-emerald-50`}>
+        <LuImage aria-hidden /> Add NDVI
+      </button>
+      <button onClick={() => setViewing(r)} className={`${btn} bg-emerald-700 text-white hover:bg-emerald-800`}>
+        <LuMap aria-hidden /> View map
+      </button>
+    </div>
+  );
+
   const parcels = rows.reduce((s, r) => s + (r.parcels ?? 0), 0);
   const area = rows.reduce((s, r) => s + Number(r.area_ha ?? 0), 0);
 
@@ -58,7 +79,7 @@ const SaraiParcels = () => {
       </div>
 
       <Reveal>
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className={`relative overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm ${rows.length ? "hidden md:block" : "hidden"}`}>
           <table className="w-full text-left text-sm">
             <thead className="bg-emerald-50 text-emerald-900">
               <tr>
@@ -75,41 +96,59 @@ const SaraiParcels = () => {
                       <span className="font-semibold text-slate-900">{r.municipality}</span>
                     </div>
                   </td>
-                  <td className="px-4 py-3">
-                    {r.parcels === null
-                      ? <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">Needs stats</span>
-                      : <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">Ready</span>}
-                  </td>
+                  <td className="px-4 py-3">{status(r)}</td>
                   <td className="px-4 py-3 tabular-nums">{r.parcels === null ? "—" : r.parcels.toLocaleString()}</td>
                   <td className="px-4 py-3 tabular-nums">{r.area_ha === null ? "—" : Number(r.area_ha).toLocaleString()}</td>
                   <td className="px-4 py-3 text-slate-500">
                     {(() => {
-                      const dates = ndviRows.filter((n) => n.dataset_id === r.id).map((n) => n.captured_on);
+                      const dates = ndviDates(r.id);
                       return dates.length === 0 ? "—" : <><div className="tabular-nums text-slate-900">{dates.length} image{dates.length > 1 ? "s" : ""}</div><div className="text-xs">{dates[dates.length - 1]} latest</div></>;
                     })()}
                   </td>
                   <td className="px-4 py-3 text-slate-500">{r.files} · {mb(r.size_bytes)}</td>
                   <td className="px-4 py-3 text-slate-500"><div>{new Date(r.created_at).toLocaleDateString()}</div><div className="text-xs">{r.uploaded_by ?? "—"}</div></td>
                   <td className="px-4 py-3">
-                    <div className="flex justify-end gap-2">
-                      {r.parcels === null && (
-                        <button onClick={() => computeFor(r.id)} disabled={computing !== null} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-emerald-50 disabled:opacity-50">
-                          <LuRefreshCw aria-hidden className={computing === r.id ? "animate-spin" : ""} />{computing === r.id ? "Computing…" : "Compute stats"}
-                        </button>
-                      )}
-                      <button onClick={() => setAddingNdvi(r)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-emerald-50">
-                        <LuImage aria-hidden /> Add NDVI
-                      </button>
-                      <button onClick={() => setViewing(r)} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800">
-                        <LuMap aria-hidden /> View map
-                      </button>
-                    </div>
+                    {actions(r, true)}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          {rows.length === 0 && (
+        </div>
+
+        <ul className="space-y-3 md:hidden">
+          {rows.map((r) => {
+            const dates = ndviDates(r.id);
+            return (
+              <li key={r.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-50 font-bold text-emerald-700">{r.municipality.charAt(0)}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-semibold text-slate-900">{r.municipality}</div>
+                    <div className="truncate text-xs text-slate-500">{r.uploaded_by ?? "—"} · {new Date(r.created_at).toLocaleDateString()}</div>
+                  </div>
+                  {status(r)}
+                </div>
+                <dl className="mt-4 grid grid-cols-3 gap-2 text-sm">
+                  {[
+                    ["Parcels", r.parcels === null ? "—" : r.parcels.toLocaleString()],
+                    ["Area (ha)", r.area_ha === null ? "—" : Number(r.area_ha).toLocaleString()],
+                    ["NDVI", dates.length ? `${dates.length} image${dates.length > 1 ? "s" : ""}` : "—"],
+                  ].map(([k, v]) => (
+                    <div key={k} className="rounded-xl bg-slate-50 px-3 py-2">
+                      <dt className="text-xs text-slate-500">{k}</dt>
+                      <dd className="font-semibold tabular-nums text-slate-900">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mt-2 text-xs text-slate-500">{dates.length ? `Latest NDVI ${dates[dates.length - 1]} · ` : ""}{r.files} files · {mb(r.size_bytes)}</p>
+                <div className="mt-3">{actions(r, false)}</div>
+              </li>
+            );
+          })}
+        </ul>
+        {rows.length === 0 && (
+          <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="flex flex-col items-center gap-3 px-4 py-16 text-center">
               <span className="grid h-14 w-14 place-items-center rounded-2xl bg-emerald-50 text-3xl text-emerald-700"><LuDatabase aria-hidden /></span>
               <p className="font-semibold text-slate-900">{loaded ? "No parcel datasets yet" : "Loading datasets…"}</p>
@@ -118,8 +157,8 @@ const SaraiParcels = () => {
                 <button onClick={() => setAdding(true)} className="mt-1 inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-800"><LuPlus aria-hidden /> Add parcel</button>
               </>}
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </Reveal>
 
       {viewing && <ViewParcelMap id={viewing.id} municipality={viewing.municipality} onClose={closeView} />}

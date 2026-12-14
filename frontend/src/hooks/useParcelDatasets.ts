@@ -85,6 +85,7 @@ export const useSaraiDatasets = () => {
   const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
+    if (!token) { setLoaded(true); return; } // no session: RoleRoute sends the user to /login
     const { data, error } = await supabase.rpc("list_parcel_datasets", { p_token: token });
     if (error) toast.error(error.message);
     else setRows(data as DatasetRow[]);

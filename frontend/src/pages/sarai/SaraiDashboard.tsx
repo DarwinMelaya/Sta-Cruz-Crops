@@ -3,7 +3,7 @@ import { LuArrowRight, LuCalendarCheck, LuLayers, LuMap, LuMapPin, LuRuler, LuSa
 import type { IconType } from "react-icons";
 import { Reveal } from "../../components/motion/Reveal";
 import { Columns, Donut, HBars, type Slice } from "../../components/charts/Charts";
-import { ACCENT } from "../../lib/farmStyle";
+import { ACCENT, ACCENT_TEXT } from "../../lib/farmStyle";
 import { usePublicDatasets, usePublicNdvi, useSaraiDatasets } from "../../hooks/useParcelDatasets";
 import { getUser } from "../../utils/session";
 
@@ -19,12 +19,12 @@ const Card = ({ title, hint, children, className = "" }: { title: string; hint?:
 );
 
 const Kpi = ({ Icon, label, value, sub }: { Icon: IconType; label: string; value: string; sub?: string }) => (
-  <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-emerald-50 text-2xl" style={{ color: ACCENT }}><Icon aria-hidden /></span>
+  <div className="flex h-full flex-col items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:gap-4 sm:p-5">
+    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-xl sm:h-12 sm:w-12 sm:text-2xl" style={{ color: ACCENT_TEXT }}><Icon aria-hidden /></span>
     <div className="min-w-0">
-      <div className="text-2xl font-extrabold tabular-nums text-slate-900">{value}</div>
+      <div className="break-words text-xl font-extrabold tabular-nums text-slate-900 sm:text-2xl">{value}</div>
       <div className="text-sm text-slate-500">{label}</div>
-      {sub && <div className="text-xs text-slate-400">{sub}</div>}
+      {sub && <div className="text-xs text-slate-500">{sub}</div>}
     </div>
   </div>
 );
@@ -81,7 +81,7 @@ const SaraiDashboard = () => {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <Reveal className="relative overflow-hidden rounded-2xl p-6 text-white sm:p-8" >
+      <Reveal className="relative isolate overflow-hidden rounded-2xl p-6 text-white sm:p-8">
         <div className="absolute inset-0 -z-10" style={{ background: "radial-gradient(circle at 90% 20%, #2f8f4f, transparent 55%), linear-gradient(135deg, #0a190f, #14532d)" }} />
         <p className="text-xs font-bold uppercase tracking-widest text-emerald-300">SARAI dashboard</p>
         <h1 className="mt-1 text-2xl font-extrabold sm:text-3xl">Hello{user ? `, ${user.full_name.split(" ")[0]}` : ""}</h1>
@@ -114,7 +114,7 @@ const SaraiDashboard = () => {
         </Reveal>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4 [&>*]:min-w-0">
         {[
           { Icon: LuMapPin, label: "Municipalities", value: num(rows.length), sub: `${num(rows.reduce((s, r) => s + r.files, 0))} files uploaded` },
           { Icon: LuLayers, label: "Farm parcels", value: num(parcels) },
@@ -127,14 +127,14 @@ const SaraiDashboard = () => {
         ].map((k, i) => <Reveal key={k.label} delay={i * 0.05}><Kpi {...k} /></Reveal>)}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         <Reveal><Card title="Area by crop" hint="Share of mapped hectares">{slices.length ? <Donut data={slices} unit="ha" /> : <p className="text-sm text-slate-500">No crop data yet.</p>}</Card></Reveal>
         <Reveal delay={0.05}><Card title="Uploads per month" hint="Last 6 months"><Columns data={countByMonth(rows.map((r) => r.created_at))} unit="uploads" /></Card></Reveal>
         <Reveal><Card title="Area by municipality" hint="Hectares">{muniArea.length ? <HBars data={muniArea} unit="ha" /> : <p className="text-sm text-slate-500">No data yet.</p>}</Card></Reveal>
         <Reveal delay={0.05}><Card title="Parcels by municipality" hint="Parcel count">{muniParcels.length ? <HBars data={muniParcels} unit="parcels" digits={0} /> : <p className="text-sm text-slate-500">No data yet.</p>}</Card></Reveal>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         <Reveal><Card title="NDVI images by municipality" hint="Uploaded capture dates">{ndviPerMuni.length ? <HBars data={ndviPerMuni} unit="images" digits={0} /> : <p className="text-sm text-slate-500">No NDVI uploaded yet.</p>}</Card></Reveal>
         <Reveal delay={0.05}><Card title="NDVI captures per month" hint="Last 12 months, by satellite capture date"><Columns data={countByMonth(ndvi.map((n) => n.captured_on), 12)} unit="images" /></Card></Reveal>
       </div>
@@ -168,7 +168,7 @@ const SaraiDashboard = () => {
                   </div>
                   <span className="shrink-0 text-right text-slate-600">
                     {r.parcels === null ? "Stats pending" : `${num(r.parcels)} parcels`}
-                    <span className="block text-xs text-slate-400">{num(ndviBy.get(r.id)?.length ?? 0)} NDVI</span>
+                    <span className="block text-xs text-slate-500">{num(ndviBy.get(r.id)?.length ?? 0)} NDVI</span>
                   </span>
                 </li>
               ))}

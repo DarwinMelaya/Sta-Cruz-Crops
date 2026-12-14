@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
 import SiteNav from "../../components/layout/SiteNav";
 import { LuBringToFront, LuCircle, LuCopy, LuDownload, LuGripVertical, LuAlignCenter, LuAlignLeft, LuAlignRight, LuImagePlus, LuLayoutGrid, LuPlus, LuLoaderCircle, LuMaximize, LuMinus, LuMousePointer2, LuPencil, LuRectangleHorizontal, LuRedo2, LuRotateCcw, LuSendToBack, LuSquare, LuTrash2, LuTriangle, LuUndo2, LuX, LuZoomIn, LuZoomOut } from "react-icons/lu";
-import { ACCENT, SELECTED } from "../../lib/farmStyle";
+import { ACCENT, ACCENT_TEXT, SELECTED } from "../../lib/farmStyle";
 import { buildReportLayout, getReportDraft, type ReportField, type ReportObject } from "../../lib/report";
 
 type ShapeKind = "rect" | "round" | "ellipse" | "triangle" | "line" | "image" | "text";
@@ -575,10 +575,10 @@ const ReportEditor = () => {
                       <img src={l.thumb} alt="" draggable={false} className={`max-h-full max-w-full object-contain ${l.off ? "" : "opacity-50"}`} />
                     </span>
                     <span className="flex items-center gap-1 px-2 py-1.5 text-xs font-semibold text-slate-700">
-                      {l.off && <LuGripVertical aria-hidden className="shrink-0 text-slate-400" />}
+                      {l.off && <LuGripVertical aria-hidden className="shrink-0 text-slate-500" />}
                       <span className="truncate">{l.label}</span>
                     </span>
-                    <span className={`px-2 pb-1.5 text-[11px] ${l.off ? "font-semibold text-emerald-700" : "text-slate-400"}`}>{l.off ? "Drag onto page" : "On page"}</span>
+                    <span className={`px-2 pb-1.5 text-xs ${l.off ? "font-semibold text-emerald-700" : "text-slate-500"}`}>{l.off ? "Drag onto page" : "On page"}</span>
                   </button>
                 </li>
               ))}
@@ -691,7 +691,7 @@ const ReportEditor = () => {
             }}
           >
             <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-              <h2 id="edit-title" className="text-base font-extrabold" style={{ color: ACCENT }}>Edit text · {editLabel}</h2>
+              <h2 id="edit-title" className="text-base font-extrabold" style={{ color: ACCENT_TEXT }}>Edit text · {editLabel}</h2>
               <button aria-label="Close" onClick={() => setEditing(null)} className={`grid h-8 w-8 place-items-center rounded-md text-slate-500 hover:bg-slate-100 ${ring}`}><LuX aria-hidden /></button>
             </div>
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">

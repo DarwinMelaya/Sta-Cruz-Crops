@@ -38,7 +38,7 @@ const ViewParcelMap = ({ id, municipality, onClose }: Props) => {
         <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-1 text-emerald-900 hover:bg-emerald-50"><LuX /></button>
       </div>
       <div className="h-[65vh] overflow-hidden rounded-xl bg-emerald-50">
-        {geo ? <DatasetMap geo={geo} /> : <p className="grid h-full place-items-center text-sm text-emerald-900/70">Loading map…</p>}
+        {geo ? <DatasetMap geo={geo} /> : <p className="grid h-full place-items-center text-sm text-slate-600">Loading map…</p>}
       </div>
     </ModalShell>
   );

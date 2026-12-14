@@ -80,7 +80,7 @@ const AddParcel = ({ onClose, onAdded }: Props) => {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id="add-parcel-title" className="text-lg font-extrabold text-emerald-900">Add parcel dataset</h2>
-            <p className="text-sm text-emerald-900/70">
+            <p className="text-sm text-slate-600">
               Select all files of one set at once, e.g. <code>Buenavista_Brgys.shp</code>, <code>Buenavista_Crops.dbf</code>. Required: .shp .shx .dbf .prj for both layers.
             </p>
           </div>
@@ -106,7 +106,7 @@ const AddParcel = ({ onClose, onAdded }: Props) => {
                   const required = (REQUIRED_EXT as readonly string[]).includes(ext);
                   const Icon = has ? LuCircleCheck : required ? LuCircleX : LuCircleDashed;
                   return (
-                    <li key={ext} className={`flex items-center gap-2 ${has ? "text-emerald-700" : required ? "text-red-600" : "text-slate-400"}`}>
+                    <li key={ext} className={`flex items-center gap-2 ${has ? "text-emerald-700" : required ? "text-red-600" : "text-slate-500"}`}>
                       <Icon aria-hidden /> .{ext} {!required && <span className="text-xs">(optional)</span>}
                     </li>
                   );
@@ -117,7 +117,7 @@ const AddParcel = ({ onClose, onAdded }: Props) => {
         </div>
 
         <div className="space-y-2 rounded-xl border border-emerald-900/15 p-3">
-          <p className="text-sm font-bold text-emerald-900">NDVI images <span className="font-normal text-emerald-900/60">(optional, .tif)</span></p>
+          <p className="text-sm font-bold text-emerald-900">NDVI images <span className="font-normal text-slate-600">(optional, .tif)</span></p>
           <NdviPicker items={ndvi} onChange={setNdvi} busy={busy} />
         </div>
 

@@ -61,9 +61,9 @@ export const Histogram = ({ bins }: { bins: { label: string; count: number }[] }
     <div className="flex h-24 items-end gap-1.5">
       {bins.map((b) => (
         <div key={b.label} className="flex flex-1 flex-col items-center justify-end gap-1" title={`${b.label} ha: ${b.count} parcels`}>
-          <span className="text-[10px] text-slate-500">{b.count}</span>
+          <span className="text-xs text-slate-500">{b.count}</span>
           <motion.div className="w-full origin-bottom rounded-t" style={{ height: `${(b.count / max) * 64}px`, minHeight: b.count ? 2 : 0, background: ACCENT }} initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: 0.3, ease: EASE_OUT }} />
-          <span className="text-[9px] leading-none text-slate-500">{b.label}</span>
+          <span className="text-xs leading-none text-slate-500">{b.label}</span>
         </div>
       ))}
     </div>
@@ -74,14 +74,14 @@ export const Histogram = ({ bins }: { bins: { label: string; count: number }[] }
 export const Columns = ({ data, unit }: { data: { label: string; value: number }[]; unit: string }) => {
   const max = Math.max(...data.map((d) => d.value), 1);
   return (
-    <div className="flex h-40 items-end gap-3">
+    <div className="overflow-x-auto"><div className="flex h-40 items-end gap-2 sm:gap-3" style={{ minWidth: data.length * 32 }}>
       {data.map((d) => (
-        <div key={d.label} className="flex flex-1 flex-col items-center justify-end gap-1.5" title={`${d.label}: ${d.value} ${unit}`}>
+        <div key={d.label} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1.5" title={`${d.label}: ${d.value} ${unit}`}>
           <span className="text-xs font-semibold text-slate-600">{d.value}</span>
           <motion.div className="w-full origin-bottom rounded-t-lg" style={{ height: `${(d.value / max) * 96}px`, minHeight: d.value ? 4 : 2, background: d.value ? ACCENT : "#cbd5e1" }} initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: 0.4, ease: EASE_OUT }} />
-          <span className="text-[11px] leading-none text-slate-500">{d.label}</span>
+          <span className="text-xs leading-none text-slate-500">{d.label}</span>
         </div>
       ))}
-    </div>
+    </div></div>
   );
 };

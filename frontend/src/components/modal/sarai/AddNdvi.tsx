@@ -52,8 +52,8 @@ const AddNdvi = ({ dataset, municipality, existing, onClose, onAdded }: Props) =
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id="add-ndvi-title" className="text-lg font-extrabold text-emerald-900">Add NDVI to {municipality}</h2>
-            <p className="text-sm text-emerald-900/70">Select .tif files and set the date the satellite captured each one. Uploading a date that already exists replaces it.</p>
-            {existing.length > 0 && <p className="mt-1 text-xs text-emerald-900/60">Existing: {existing.join(", ")}</p>}
+            <p className="text-sm text-slate-600">Select .tif files and set the date the satellite captured each one. Uploading a date that already exists replaces it.</p>
+            {existing.length > 0 && <p className="mt-1 text-xs text-slate-600">Existing: {existing.join(", ")}</p>}
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-1 text-emerald-900 hover:bg-emerald-50"><LuX /></button>
         </div>

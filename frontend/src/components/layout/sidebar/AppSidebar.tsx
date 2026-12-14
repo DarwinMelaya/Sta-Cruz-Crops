@@ -11,9 +11,9 @@ export interface SidebarLink { to: string; label: string; Icon: IconType; end?: 
 
 const ROLE_LABEL: Record<Role, string> = { super_admin: "Super admin", sarai: "SARAI staff", lgu: "LGU", user: "User" };
 
-const row = "flex w-full items-center justify-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold md:justify-start";
+const row = "flex h-11 w-11 shrink-0 items-center justify-center gap-3 rounded-xl text-sm font-semibold md:h-auto md:w-full md:justify-start md:px-3 md:py-2.5";
 
-// Pinned to the viewport (sticky + h-screen) so it never grows or scrolls with the page; collapses to an icon rail on small screens.
+// Desktop: pinned side panel (sticky + h-screen). Phone: a bottom tab bar, so the page keeps the full screen width.
 const AppSidebar = ({ label, links }: { label: string; links: SidebarLink[] }) => {
   const navigate = useNavigate();
   const user = getUser();
@@ -31,10 +31,10 @@ const AppSidebar = ({ label, links }: { label: string; links: SidebarLink[] }) =
 
   return (
     <aside
-      className="sticky top-0 flex h-screen w-16 shrink-0 flex-col overflow-y-auto p-3 text-white md:w-64 md:p-4"
+      className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-between gap-1 border-t border-white/10 px-2 text-white md:sticky md:top-0 md:h-screen md:w-64 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:gap-0 md:overflow-y-auto md:border-t-0 md:p-4"
       style={{ background: "radial-gradient(circle at 0% 0%, #1f6b3a, transparent 60%), #0a190f" }}
     >
-      <div className="mb-6 flex items-center justify-center gap-3 md:justify-start">
+      <div className="mb-6 hidden items-center gap-3 md:flex">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500 text-xl text-white shadow-lg shadow-emerald-950/40"><LuSatellite aria-hidden /></span>
         <div className="hidden leading-tight md:block">
           <p className="text-base font-extrabold">SARAI <span className="text-emerald-300">MIMAROPA</span></p>
@@ -42,8 +42,8 @@ const AppSidebar = ({ label, links }: { label: string; links: SidebarLink[] }) =
         </div>
       </div>
 
-      <p className="mb-2 hidden px-3 text-[11px] font-bold uppercase tracking-widest text-emerald-100/50 md:block">Menu</p>
-      <nav aria-label={label} className="flex flex-col gap-1">
+      <p className="mb-2 hidden px-3 text-xs font-bold uppercase tracking-widest text-emerald-100/50 md:block">Menu</p>
+      <nav aria-label={label} className="flex flex-1 items-center justify-start gap-1 md:flex-none md:flex-col md:items-stretch">
         {links.map(({ to, label: text, Icon, end }) => (
           <NavLink
             key={to}
@@ -56,7 +56,7 @@ const AppSidebar = ({ label, links }: { label: string; links: SidebarLink[] }) =
           >
             {({ isActive }) => (
               <>
-                {isActive && <span aria-hidden className="absolute left-0 top-2 bottom-2 w-1 rounded-r bg-emerald-400" />}
+                {isActive && <span aria-hidden className="absolute inset-x-3 top-0 h-1 rounded-b bg-emerald-400 md:inset-x-auto md:bottom-2 md:left-0 md:top-2 md:h-auto md:w-1 md:rounded-b-none md:rounded-r" />}
                 <Icon aria-hidden className="shrink-0 text-xl" />
                 <span className="hidden md:inline">{text}</span>
               </>
@@ -65,10 +65,10 @@ const AppSidebar = ({ label, links }: { label: string; links: SidebarLink[] }) =
         ))}
       </nav>
 
-      <div className="mt-auto space-y-1 border-t border-white/10 pt-4">
+      <div className="flex items-center gap-1 md:mt-auto md:flex-col md:items-stretch md:space-y-1 md:border-t md:border-white/10 md:pt-4 md:gap-0">
         {user && (
-          <div className="mb-2 flex items-center justify-center gap-3 rounded-xl bg-white/10 p-2 md:justify-start" title={user.full_name}>
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-500 font-bold">{user.full_name.charAt(0).toUpperCase()}</span>
+          <div className="mb-2 hidden items-center gap-3 rounded-xl bg-white/10 p-2 md:flex" title={user.full_name}>
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-700 font-bold">{user.full_name.charAt(0).toUpperCase()}</span>
             <div className="hidden min-w-0 leading-tight md:block">
               <p className="truncate text-sm font-semibold">{user.full_name}</p>
               <p className="truncate text-xs text-emerald-100/60">{ROLE_LABEL[user.role]}</p>

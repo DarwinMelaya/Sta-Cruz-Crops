@@ -12,7 +12,7 @@ export const inputCls =
   "w-full rounded-lg border border-emerald-900/20 bg-white px-3 py-2 text-sm text-emerald-950 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/30";
 
 const fieldCls =
-  "w-full rounded-xl border border-slate-300 bg-white py-3 pl-11 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/15";
+  "w-full rounded-xl border border-slate-300 bg-white py-3 pl-11 text-sm text-slate-900 outline-none transition placeholder:text-slate-500 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/15";
 
 export const Field = ({ Icon, type, ...rest }: { Icon: IconType } & InputHTMLAttributes<HTMLInputElement>) => {
   const [show, setShow] = useState(false);

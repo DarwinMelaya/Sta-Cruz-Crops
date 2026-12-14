@@ -14,9 +14,10 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 body { background: #fff; color: #1e293b; }
+:root { --accent-text: #1b7f3a; }
 .hero-bg { background: radial-gradient(circle at 85% 35%, rgba(167,215,160,.45), transparent 55%), linear-gradient(180deg, #f3f6f1, #fff); }
 
-.dark { color-scheme: dark; }
+.dark { color-scheme: dark; --accent-text: #4ade80; }
 .dark body { background: #0b1410; color: #e8f0ea; }
 .dark .hero-bg { background: radial-gradient(circle at 85% 35%, rgba(46,164,79,.22), transparent 55%), linear-gradient(180deg, #0b1410, #0f1b15); }
 
@@ -52,3 +53,12 @@ body { background: #fff; color: #1e293b; }
 .dark .bg-amber-50, .dark .bg-amber-100, .dark .hover\:bg-amber-100:hover { background-color: #2d2410; }
 .dark .border-amber-300 { border-color: #6b5415; }
 .dark .text-amber-900, .dark .text-amber-800 { color: #fcd34d; }
+
+/* sky notices (SARAI dashboard) */
+.dark .bg-sky-50, .dark .hover\:bg-sky-100:hover { background-color: #0f2430; }
+.dark .border-sky-300 { border-color: #1e5a78; }
+.dark .text-sky-900 { color: #bae6fd; }
+.dark .text-sky-700 { color: #7dd3fc; }
+.dark .text-amber-700 { color: #fbbf24; }
+.dark .hover\:text-slate-800:hover { color: #e8f0ea; }
+.dark .text-emerald-900\/80 { color: #aebcb3; }

@@ -10,7 +10,7 @@ import { useParcelDatasets, usePublicNdvi } from "../../hooks/useParcelDatasets"
 import { downloadNdvi } from "../../lib/parcelApi";
 import { farmNdvi, loadRaster, loadUploadedRaster, ndviClass, NDVI_GRADIENT, type Raster } from "../../lib/ndvi";
 import type { Farm, FarmCollection, Scene } from "../../types/farm";
-import { ACCENT, CLASS_COLORS, NO_DATA, classColor } from "../../lib/farmStyle";
+import { ACCENT, ACCENT_TEXT, CLASS_COLORS, NO_DATA, classColor } from "../../lib/farmStyle";
 import FarmMap from "../../components/map/FarmMap";
 import FarmMap3D from "../../components/map/FarmMap3D";
 import FarmHistory from "../../components/map/FarmHistory";
@@ -243,21 +243,21 @@ const Dashboard = () => {
           aria-hidden={isMobile && !sheetOpen}
           className="absolute inset-x-0 bottom-0 z-[1100] h-[75dvh] w-full space-y-5 overflow-y-auto overscroll-contain rounded-t-2xl border-slate-200 bg-[#f3f6f1] p-4 pb-8 shadow-2xl md:static md:z-auto md:h-auto md:w-[26rem] md:shrink-0 md:rounded-none md:border-r md:pb-4 md:shadow-none"
         >
-          <button className="sticky top-0 z-10 -mx-4 -mt-4 mb-1 flex w-[calc(100%+2rem)] items-center justify-between bg-[#f3f6f1] px-4 py-3 text-xs font-bold uppercase tracking-widest text-slate-500 md:hidden" onClick={() => setSheetOpen(false)}>
+          <button className="sticky top-0 z-10 -mx-4 -mt-4 mb-1 flex w-[calc(100%+2rem)] items-center justify-between bg-[#f3f6f1] px-4 py-3 text-xs font-bold uppercase tracking-widest text-slate-600 md:hidden" onClick={() => setSheetOpen(false)}>
             <span>Filters &amp; data</span><span className="rounded-full border border-slate-300 px-3 py-1">Show map ✕</span>
           </button>
           <section className="grid grid-cols-3 gap-2">
             {[["Parcels", filtered.features.length.toLocaleString()], ["Total ha", totalHa.toFixed(1)], ["Avg ha", avgHa.toFixed(2)]].map(([k, v]) => (
               <div key={k} className="rounded-xl border border-slate-200 bg-white p-2.5 text-center shadow-sm">
-                <div className="text-xl font-extrabold leading-tight" style={{ color: ACCENT }}>{v}</div>
-                <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{k}</div>
+                <div className="text-xl font-extrabold leading-tight" style={{ color: ACCENT_TEXT }}>{v}</div>
+                <div className="text-xs font-bold uppercase tracking-widest text-slate-500">{k}</div>
               </div>
             ))}
           </section>
 
           {uploaded.list.length > 0 && (
             <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-              <h2 className={label} style={{ color: ACCENT }}>Municipality data</h2>
+              <h2 className={label} style={{ color: ACCENT_TEXT }}>Municipality data</h2>
               <select className={field} value={area} onChange={(e) => pickArea(e.target.value)} aria-label="Municipality">
                 <option value="">Sta. Cruz farms only</option>
                 {uploaded.list.map((d) => <option key={d.id} value={d.id}>{d.municipality}</option>)}
@@ -276,10 +276,10 @@ const Dashboard = () => {
           )}
 
           <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-            <h2 className={label} style={{ color: ACCENT }}>Analytics</h2>
+            <h2 className={label} style={{ color: ACCENT_TEXT }}>Analytics</h2>
             <div>
               <h3 className="text-sm font-extrabold leading-tight text-slate-900">Area by NDVI classification</h3>
-              <p className="mb-2 text-[11px] text-slate-500">{classRaster ? `Mean NDVI per parcel, ${classDate}: Bare <0.2 · Sparse 0.2–0.4 · Dense ≥0.4` : "Loading NDVI image… showing digitized classes"}</p>
+              <p className="mb-2 text-xs text-slate-500">{classRaster ? `Mean NDVI per parcel, ${classDate}: Bare <0.2 · Sparse 0.2–0.4 · Dense ≥0.4` : "Loading NDVI image… showing digitized classes"}</p>
               <Donut unit="ha" data={byClass.map((c) => ({ label: c.name, value: c.ha, color: classColor(c.name) }))} />
             </div>
             <div>
@@ -300,15 +300,15 @@ const Dashboard = () => {
                 className={`rounded-xl border bg-white p-2 text-left shadow-sm ${classification === c.name ? "border-emerald-600 ring-2 ring-emerald-600/20" : "border-slate-200"}`}
               >
                 <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: classColor(c.name) }} />
-                <div className="mt-1 text-base font-extrabold leading-tight text-slate-900">{c.ha.toFixed(1)}<span className="text-[10px] font-medium text-slate-500"> ha</span></div>
-                <div className="text-[10px] leading-tight text-slate-500">{c.name} · {c.count}</div>
+                <div className="mt-1 text-base font-extrabold leading-tight text-slate-900">{c.ha.toFixed(1)}<span className="text-xs font-medium text-slate-500"> ha</span></div>
+                <div className="text-xs leading-tight text-slate-500">{c.name} · {c.count}</div>
               </button>
             ))}
           </section>
 
           <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
             <div className="flex items-center justify-between">
-              <h2 className={label} style={{ color: ACCENT }}>Parcels ({filtered.features.length})</h2>
+              <h2 className={label} style={{ color: ACCENT_TEXT }}>Parcels ({filtered.features.length})</h2>
               <select className="rounded border border-slate-300 px-1 py-0.5 text-xs" value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)}>
                 <option value="area">Largest area</option>
                 <option value="owner">Owner A–Z</option>
@@ -329,12 +329,12 @@ const Dashboard = () => {
                 </li>
               ))}
             </ul>
-            {filtered.features.length > 50 && <p className="text-[10px] text-slate-400">Showing first 50. Narrow filters to see more.</p>}
+            {filtered.features.length > 50 && <p className="text-xs text-slate-500">Showing first 50. Narrow filters to see more.</p>}
           </section>
 
           <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
             <div className="flex items-center justify-between">
-              <h2 className={label} style={{ color: ACCENT }}>Search &amp; filter</h2>
+              <h2 className={label} style={{ color: ACCENT_TEXT }}>Search &amp; filter</h2>
               <div className="flex gap-3 text-xs">
                 {hasFilter && <button className="text-emerald-700 underline" onClick={reset}>Reset</button>}
                 <button className="text-emerald-700 underline" onClick={exportCsv}>Export CSV</button>
@@ -368,7 +368,7 @@ const Dashboard = () => {
           </section>
 
           <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-            <h2 className={label} style={{ color: ACCENT }}>Layers</h2>
+            <h2 className={label} style={{ color: ACCENT_TEXT }}>Layers</h2>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={showFarms} onChange={(e) => setShowFarms(e.target.checked)} /> Farm boundaries
             </label>
@@ -397,7 +397,7 @@ const Dashboard = () => {
           </section>
 
           <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-            <h2 className={label} style={{ color: ACCENT }}>Historical imagery</h2>
+            <h2 className={label} style={{ color: ACCENT_TEXT }}>Historical imagery</h2>
             <label className="block text-xs text-slate-500">
               {compare ? "Before (left)" : "Image date"}
               <select className={field} value={dateA} onChange={(e) => setDateA(e.target.value)}>
@@ -421,7 +421,7 @@ const Dashboard = () => {
             </label>
             <div>
               <div className="h-2 rounded" style={{ background: NDVI_GRADIENT }} />
-              <div className="mt-0.5 flex justify-between text-[10px] text-slate-500"><span>NDVI 0</span><span>1</span></div>
+              <div className="mt-0.5 flex justify-between text-xs text-slate-500"><span>NDVI 0</span><span>1</span></div>
             </div>
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs leading-relaxed text-slate-600">
               {dates.length === 0 && <p>No NDVI uploaded for {areaInfo?.municipality ?? "this area"} yet.</p>}
@@ -446,7 +446,7 @@ const Dashboard = () => {
           </section>
 
           <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-            <h2 className={label} style={{ color: ACCENT }}>Generate report</h2>
+            <h2 className={label} style={{ color: ACCENT_TEXT }}>Generate report</h2>
             <p className="text-xs text-slate-500">
               {template === "outlook"
                 ? "Crop Monitoring Outlook: one sheet per image date with the NDVI map, barangay names, standing-crop donut, description and location map. The editor opens the first checked date."
@@ -494,7 +494,7 @@ const Dashboard = () => {
               <FarmHistory farm={selected} scenes={scenes} activeDates={compare ? [dateA, dateB] : [dateA]} onPickDate={pickDate} />
             </>
           ) : (
-            <p className="text-sm text-slate-500">Click a farm parcel on the map to see its details and NDVI history.</p>
+            <p className="text-sm text-slate-600">Click a farm parcel on the map to see its details and NDVI history.</p>
           )}
         </motion.aside>
 

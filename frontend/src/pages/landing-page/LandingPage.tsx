@@ -5,7 +5,7 @@ import { Reveal } from "../../components/motion/Reveal";
 import SiteNav, { type NavLinkDef } from "../../components/layout/SiteNav";
 import { EASE_MOVE, EASE_OUT } from "../../lib/ease";
 import { usePublicDatasets, usePublicNdvi } from "../../hooks/useParcelDatasets";
-import { ACCENT } from "../../lib/farmStyle";
+import { ACCENT, ACCENT_TEXT } from "../../lib/farmStyle";
 import { LuMap, LuSatellite, LuArrowLeftRight, LuSearch, LuPenTool } from "react-icons/lu";
 import { SARAI_LOGO } from "../../lib/brand";
 
@@ -130,7 +130,7 @@ const LandingPage = () => {
         {stats.map((s, i) => (
           <Reveal key={s.label} delay={i * 0.04} className={i === stats.length - 1 ? "col-span-2 md:col-span-1" : undefined}>
             <div className="h-full rounded-xl border border-slate-200 bg-white p-4 text-center shadow-md sm:p-5">
-              <div className="text-2xl font-extrabold tabular-nums sm:text-3xl" style={{ color: ACCENT }}>{s.value}</div>
+              <div className="text-2xl font-extrabold tabular-nums sm:text-3xl" style={{ color: ACCENT_TEXT }}>{s.value}</div>
               <div className="mt-1 text-xs text-slate-500 sm:text-sm">{s.label}</div>
             </div>
           </Reveal>
@@ -159,15 +159,15 @@ const LandingPage = () => {
 
       <section id="tools" className="bg-[#f3f6f1] py-14 md:py-20">
         <div className="mx-auto max-w-6xl px-4">
-          <p className="text-center text-xs font-bold uppercase tracking-widest" style={{ color: ACCENT }}>Services</p><h2 className="text-center text-3xl font-extrabold text-slate-900">Tools &amp; services</h2>
+          <p className="text-center text-xs font-bold uppercase tracking-widest" style={{ color: ACCENT_TEXT }}>Services</p><h2 className="text-center text-3xl font-extrabold text-slate-900">Tools &amp; services</h2>
           <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
             {TOOLS.map((f, i) => (
               <Reveal key={f.title} delay={i * 0.04}>
               <Link to={f.to} className="group block h-full rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-shadow hover:shadow-lg active:scale-[0.98]">
-                <div className="mb-4 grid h-12 w-12 place-items-center rounded-xl bg-emerald-50 text-2xl" style={{ color: ACCENT }}><f.Icon aria-hidden /></div>
+                <div className="mb-4 grid h-12 w-12 place-items-center rounded-xl bg-emerald-50 text-2xl" style={{ color: ACCENT_TEXT }}><f.Icon aria-hidden /></div>
                 <h3 className="font-semibold text-slate-900">{f.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-600">{f.body}</p>
-                <span className="mt-4 inline-block text-sm font-semibold" style={{ color: ACCENT }}>Open →</span>
+                <span className="mt-4 inline-block text-sm font-semibold" style={{ color: ACCENT_TEXT }}>Open →</span>
               </Link>
               </Reveal>
             ))}
@@ -176,7 +176,7 @@ const LandingPage = () => {
       </section>
 
       <section id="coverage" className="mx-auto max-w-6xl px-4 py-14 md:py-20">
-        <p className="text-center text-xs font-bold uppercase tracking-widest" style={{ color: ACCENT }}>Coverage</p><h2 className="text-center text-3xl font-extrabold text-slate-900">Crops across the mapped municipalities</h2>
+        <p className="text-center text-xs font-bold uppercase tracking-widest" style={{ color: ACCENT_TEXT }}>Coverage</p><h2 className="text-center text-3xl font-extrabold text-slate-900">Crops across the mapped municipalities</h2>
         <p className="mt-2 text-center text-sm text-slate-500">
           Share of mapped area by crop{list.length > 0 && ` · ${list.map((d) => d.municipality).join(", ")}`}
         </p>
@@ -209,12 +209,12 @@ const LandingPage = () => {
 
       <section id="faq" className="bg-[#f3f6f1] py-14 md:py-20">
         <div className="mx-auto max-w-3xl px-4">
-          <p className="text-center text-xs font-bold uppercase tracking-widest" style={{ color: ACCENT }}>Help</p><h2 className="text-center text-3xl font-extrabold text-slate-900">Frequently asked questions</h2>
+          <p className="text-center text-xs font-bold uppercase tracking-widest" style={{ color: ACCENT_TEXT }}>Help</p><h2 className="text-center text-3xl font-extrabold text-slate-900">Frequently asked questions</h2>
           <div className="mt-8 space-y-3">
             {FAQ.map(([qn, a], i) => (
               <div key={qn} className="rounded-xl border border-slate-200 bg-white">
                 <button aria-expanded={open === i} className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left font-semibold" onClick={() => setOpen(open === i ? null : i)}>
-                  {qn}<span className="shrink-0" style={{ color: ACCENT }}>{open === i ? "−" : "+"}</span>
+                  {qn}<span className="shrink-0" style={{ color: ACCENT_TEXT }}>{open === i ? "−" : "+"}</span>
                 </button>
                 <AnimatePresence initial={false}>
                   {open === i && (

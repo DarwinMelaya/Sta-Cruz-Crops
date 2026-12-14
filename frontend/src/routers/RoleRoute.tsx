@@ -4,6 +4,6 @@ import { getUser, type Role } from "../utils/session";
 
 // UI gate only; real enforcement is the token check inside the database functions.
 const RoleRoute = ({ role, children }: { role: Role; children: ReactNode }) =>
-  getUser()?.role === role ? <>{children}</> : <Navigate to="/login" replace />;
+  getUser()?.role === role && getUser()?.token ? <>{children}</> : <Navigate to="/login" replace />;
 
 export default RoleRoute;
