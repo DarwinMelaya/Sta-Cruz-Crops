@@ -2,7 +2,6 @@ import bbox from "@turf/bbox";
 import { STOPS } from "./ndvi";
 import dostLogo from "../data/stacruz/Pic/DOST.png";
 import saraiLogo from "../data/stacruz/Pic/Sarai.png";
-import cityLogo from "../data/stacruz/Pic/Sta_Cruz_Logo.png";
 import {
   ALL_PARTS, BG, GOLD, GREEN, defaultTitle, fmtDate, loadImg, makeSheet, reportFrames, sceneStats,
   type ReportLayout, type ReportOptions,
@@ -19,7 +18,7 @@ async function buildStandardLayout(o: ReportOptions): Promise<ReportLayout> {
   const farms = o.farms.features;
   const [rasters, logos] = await Promise.all([
     Promise.all(scenes.map((s) => s.load())),
-    Promise.all([dostLogo, saraiLogo, cityLogo].map((s) => loadImg(s))),
+    Promise.all([dostLogo, saraiLogo].map((s) => loadImg(s))),
   ]);
   const rImgs = await Promise.all(rasters.map((r) => loadImg(r.url)));
   const stats = scenes.map((s, i) => sceneStats(s.date, rasters[i], farms));
@@ -196,13 +195,11 @@ async function buildStandardLayout(o: ReportOptions): Promise<ReportLayout> {
   };
   const drawKey = (x: number, y: number, h: number) => {
     ctx.fillStyle = "#fff"; ctx.fillRect(x, y, colW, h);
-    add("key", "Scale & seal", x, y, colW, h);
+    add("key", "Scale", x, y, colW, h);
     ctx.strokeStyle = "#cbd5c8"; ctx.lineWidth = 3; ctx.strokeRect(x, y, colW, h);
-    // seal + north arrow + scale bar, all above the two text lines at the bottom
+    // north arrow + scale bar, all above the two text lines at the bottom
     const textH = 100, artH = h - textH;
-    const lr = Math.max(40, Math.min(130, artH / 2 - 20));
-    logo(logos[2], x + lr + 40, y + artH / 2, lr);
-    const nx = x + lr * 2 + 130, ny = y + Math.max(20, (artH - 150) / 2);
+    const nx = x + 110, ny = y + Math.max(20, (artH - 150) / 2);
     ctx.fillStyle = "#0f172a";
     ctx.beginPath(); ctx.moveTo(nx, ny); ctx.lineTo(nx + 36, ny + 110); ctx.lineTo(nx, ny + 85); ctx.lineTo(nx - 36, ny + 110); ctx.closePath(); ctx.fill();
     text("N", nx, ny + 140, 36, "#0f172a", "700", "center");

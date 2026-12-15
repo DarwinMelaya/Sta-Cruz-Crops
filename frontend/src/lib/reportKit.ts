@@ -11,7 +11,7 @@ export interface ReportParts {
   legend: boolean;
   table: boolean;
   description: boolean;
-  scale: boolean; // north arrow, scale bar, CRS, city seal
+  scale: boolean; // north arrow, scale bar, CRS
   footer: boolean;
 }
 export const ALL_PARTS: ReportParts = { logos: true, legend: true, table: true, description: true, scale: true, footer: true };

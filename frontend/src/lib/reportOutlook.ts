@@ -4,7 +4,6 @@ import type { Feature, Geometry, Position } from "geojson";
 import { CROP_MIN, ndviColor } from "./ndvi";
 import dostLogo from "../data/stacruz/Pic/DOST.png";
 import saraiLogo from "../data/stacruz/Pic/Sarai.png";
-import cityLogo from "../data/stacruz/Pic/Sta_Cruz_Logo.png";
 import { defaultTitle, fmtDate, loadImg, makeSheet, reportFrames, sceneStats, type ReportLayout, type ReportOptions } from "./reportKit";
 import type { Props } from "./datasetGeo";
 
@@ -76,7 +75,7 @@ export async function buildOutlookLayout(o: ReportOptions): Promise<ReportLayout
   const frame = reportFrames(o)[0];
   if (!frame) throw new Error("No imagery scenes");
   const farms = o.farms.features;
-  const [raster, logos] = await Promise.all([frame.load(), Promise.all([dostLogo, saraiLogo, cityLogo].map((s) => loadImg(s)))]);
+  const [raster, logos] = await Promise.all([frame.load(), Promise.all([dostLogo, saraiLogo].map((s) => loadImg(s)))]);
   const rImg = await loadImg(raster.url);
   const st = sceneStats(frame.date, raster, farms);
   const brgys = (o.uploaded?.brgys?.features ?? []).filter((f) => f.geometry) as Feature<Geometry, Props>[];
@@ -239,8 +238,8 @@ export async function buildOutlookLayout(o: ReportOptions): Promise<ReportLayout
   // ---- logos ----
   add("logos", "Logos", logosR.x, logosR.y, logosR.w, logosR.h);
   {
-    const lr = Math.min(logosR.h / 2 - 12, 84), step = logosR.w / 3;
-    [logos[1], logos[0], logos[2]].forEach((img, i) => logo(img, logosR.x + step * (i + 0.5), logosR.y + logosR.h / 2, lr));
+    const lr = Math.min(logosR.h / 2 - 12, 84), step = logosR.w / 2;
+    [logos[1], logos[0]].forEach((img, i) => logo(img, logosR.x + step * (i + 0.5), logosR.y + logosR.h / 2, lr));
   }
 
   // ---- donut ----
