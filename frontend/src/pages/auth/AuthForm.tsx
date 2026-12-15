@@ -69,6 +69,8 @@ const AuthForm = ({ title, subtitle, submitLabel, busy, onSubmit, footer, childr
         ))}
       </div>
 
+      <img src="/pic/character.png" alt="" aria-hidden draggable={false} className="pointer-events-none absolute bottom-0 right-0 h-[52%] w-auto max-w-[60%] select-none object-contain object-bottom" />
+
       <p className="relative text-xs font-bold uppercase tracking-widest text-emerald-300">MIMAROPA · DOST · Crop monitoring</p>
 
       <motion.div className="relative max-w-md" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE_OUT }}>

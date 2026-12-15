@@ -145,6 +145,7 @@ const LandingPage = () => {
               SARAI MIMAROPA gives local agriculture offices and farmers one place to view registered farm boundaries and
               track vegetation health from space. Parcels are classified by canopy condition so dense, sparse and bare fields are easy to tell apart.
             </p>
+            <img src="/pic/character.png" alt="Farmer carrying rice, corn, sugarcane, banana, coconut, cacao and fish" loading="lazy" className="mx-auto mt-6 hidden h-72 w-auto object-contain md:block" />
           </div>
           <ol className="space-y-3">
             {STEPS.map(([t, b], i) => (
