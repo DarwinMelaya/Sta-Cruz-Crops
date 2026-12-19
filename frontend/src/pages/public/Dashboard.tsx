@@ -2,12 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import { MotionConfig, motion } from "motion/react";
 import toast from "react-hot-toast";
 import turfArea from "@turf/area";
+import turfCentroid from "@turf/centroid";
+import inPolygon from "@turf/boolean-point-in-polygon";
 import type { MultiPolygon, Polygon } from "geojson";
 import { EASE_OUT } from "../../lib/ease";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useFarmData } from "../../hooks/useFarmData";
 import { useParcelDatasets, usePublicNdvi } from "../../hooks/useParcelDatasets";
 import { downloadNdvi } from "../../lib/parcelApi";
+import { labelOf } from "../../lib/datasetGeo";
 import { farmNdvi, loadRaster, loadUploadedRaster, ndviClass, NDVI_GRADIENT, type Raster } from "../../lib/ndvi";
 import type { Farm, FarmCollection, Scene } from "../../types/farm";
 import { ACCENT, ACCENT_TEXT, CLASS_COLORS, NO_DATA, classColor } from "../../lib/farmStyle";
@@ -23,6 +26,8 @@ const field =
   "w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20";
 const label = "text-xs font-bold uppercase tracking-widest";
 const NO_SCENES: Scene[] = [];
+const EMPTY_FARMS: FarmCollection = { type: "FeatureCollection", features: [] };
+const LIST_STEP = 100;
 const uniq = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => !!x))].sort();
 
 const useIsMobile = () => {
@@ -57,6 +62,7 @@ const Dashboard = () => {
   const [showBrgys, setShowBrgys] = useState(true);
   const [view3d, setView3d] = useState(false);
   const [selected, setSelected] = useState<Farm | null>(null);
+  const [listMax, setListMax] = useState(LIST_STEP);
 
   // Empty string = default (earliest / latest scene), resolved below.
   const [pickedA, setDateA] = useState("");
@@ -108,13 +114,17 @@ const Dashboard = () => {
     const geo = uploaded.shown[area];
     if (!area || !geo) return null;
     const municipality = uploaded.list.find((d) => d.id === area)?.municipality ?? "";
+    const brgys = geo.brgys.features.filter((b) => b.geometry?.type === "Polygon" || b.geometry?.type === "MultiPolygon");
     const features: Farm[] = [];
     geo.crops.features.forEach((f, i) => {
       if (f.geometry?.type !== "Polygon" && f.geometry?.type !== "MultiPolygon") return;
+      // barangay = the boundary that contains the parcel's centre
+      const c = turfCentroid(f);
+      const brgy = brgys.find((b) => inPolygon(c, b as never));
       features.push({
         type: "Feature",
         geometry: f.geometry as Polygon | MultiPolygon,
-        properties: { uid: `${area}-${i}`, farmId: null, owner: null, ownerAge: null, cropType: null, datePlanted: null, areaHa: turfArea(f) / 10000, areaHaAttr: null, classification: "", municipality, barangay: null },
+        properties: { uid: `${area}-${i}`, farmId: null, owner: null, ownerAge: null, cropType: null, datePlanted: null, areaHa: turfArea(f) / 10000, areaHaAttr: null, classification: NO_DATA, municipality, barangay: brgy ? labelOf(brgy.properties ?? {}) : null },
       });
     });
     return { type: "FeatureCollection", features };
@@ -124,32 +134,28 @@ const Dashboard = () => {
   const pickArea = (id: string) => {
     setArea(id);
     setDateA(""); setDateB(""); setSkipDates([]);
+    setMunicipality(""); setBarangay(""); setClassification(""); setSelected(null);
     for (const shownId of Object.keys(uploaded.shown)) if (shownId !== id) uploaded.toggle(shownId);
     if (id && !uploaded.shown[id] && !uploaded.loading.includes(id)) uploaded.toggle(id);
   };
 
+  // Everything on screen (counts, charts, list, filters, CSV) describes ONE parcel set: the chosen municipality's
+  // crop parcels, or the bundled Sta. Cruz farms when none is chosen.
+  const baseFarms = area ? areaFarms ?? EMPTY_FARMS : farms;
   // Classification follows the image shown: "After" date when comparing, else the single image date.
   const classDate = compare ? dateB : dateA;
-  const classRaster = area ? undefined : rasters[classDate];
-  // 3D view: the uploaded municipality's parcels take the NDVI class of the chosen date (same classes as the Sta. Cruz farms).
-  const areaRaster = area ? rasterOf(classDate) : undefined;
-  const areaClassed = useMemo<FarmCollection | null>(() => {
-    if (!view3d || !areaFarms || !areaRaster) return null;
-    return {
-      ...areaFarms,
-      features: areaFarms.features.map((f) => ({ ...f, properties: { ...f.properties, classification: ndviClass(farmNdvi(areaRaster, f).mean) } })),
-    };
-  }, [view3d, areaFarms, areaRaster]);
+  const classRaster = rasterOf(classDate);
   const classed = useMemo(() => {
-    if (!farms || !classRaster) return farms;
+    if (!baseFarms) return baseFarms;
+    if (!classRaster) return area ? { ...baseFarms, features: baseFarms.features.map((f) => ({ ...f, properties: { ...f.properties, classification: NO_DATA } })) } : baseFarms;
     return {
-      ...farms,
-      features: farms.features.map((f) => ({
+      ...baseFarms,
+      features: baseFarms.features.map((f) => ({
         ...f,
-        properties: { ...f.properties, digitizedClass: f.properties.classification, classification: ndviClass(farmNdvi(classRaster, f).mean) },
+        properties: { ...f.properties, ...(area ? {} : { digitizedClass: f.properties.classification }), classification: ndviClass(farmNdvi(classRaster, f).mean) },
       })),
     };
-  }, [farms, classRaster]);
+  }, [baseFarms, classRaster, area]);
 
   const filtered: FarmCollection | null = useMemo(() => {
     if (!classed) return null;
@@ -171,6 +177,7 @@ const Dashboard = () => {
   if (error) return <div className="p-6 text-red-600">Failed to load data: {error}</div>;
   if (!farms || !filtered || !imagery) return <div className="p-6 text-slate-600">Loading farm data…</div>;
 
+  const all = baseFarms ?? EMPTY_FARMS;
   const totalHa = filtered.features.reduce((s, f) => s + f.properties.areaHa, 0);
   const before = showImagery ? rasterOf(dateA) ?? null : null;
   const after = showImagery && compare ? rasterOf(dateB) ?? null : null;
@@ -195,9 +202,9 @@ const Dashboard = () => {
       sortBy === "area" ? b.properties.areaHa - a.properties.areaHa
       : sortBy === "owner" ? (a.properties.owner ?? "~").localeCompare(b.properties.owner ?? "~")
       : (a.properties.farmId ?? 1e9) - (b.properties.farmId ?? 1e9))
-    .slice(0, 50);
+    .slice(0, listMax);
   const hasFilter = !!(query || municipality || barangay || classification);
-  const reset = () => { setQuery(""); setMunicipality(""); setBarangay(""); setClassification(""); };
+  const reset = () => { setQuery(""); setMunicipality(""); setBarangay(""); setClassification(""); setListMax(LIST_STEP); };
   const exportCsv = () => {
     const cols = ["farmId", "owner", "ownerAge", "cropType", "datePlanted", "areaHa", "classification", "municipality", "barangay", "uid"] as const;
     const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
@@ -238,7 +245,7 @@ const Dashboard = () => {
           links={[{ label: "Home", to: "/" }, { label: "Farm map", to: "/dashboard" }]}
           right={
             <span className="shrink-0 whitespace-nowrap rounded-full bg-white/15 px-3 py-2 text-sm font-semibold text-white sm:px-4">
-              {filtered.features.length}/{farms.features.length} parcels<span className="hidden sm:inline"> · {totalHa.toFixed(2)} ha</span>
+              {filtered.features.length}/{all.features.length} parcels<span className="hidden sm:inline"> · {totalHa.toFixed(2)} ha</span>
             </span>
           }
         />
@@ -288,7 +295,7 @@ const Dashboard = () => {
             <h2 className={label} style={{ color: ACCENT_TEXT }}>Analytics</h2>
             <div>
               <h3 className="text-sm font-extrabold leading-tight text-slate-900">Area by NDVI classification</h3>
-              <p className="mb-2 text-xs text-slate-500">{classRaster ? `Mean NDVI per parcel, ${classDate}: Bare <0.2 · Sparse 0.2–0.4 · Dense ≥0.4` : "Loading NDVI image… showing digitized classes"}</p>
+              <p className="mb-2 text-xs text-slate-500">{classRaster ? `Mean NDVI per parcel, ${classDate}: Bare <0.2 · Sparse 0.2–0.4 · Dense ≥0.4` : (area ? (dates.length ? "Loading NDVI image…" : "No NDVI image uploaded yet, so parcels are unclassified") : "Loading NDVI image… showing digitized classes")}</p>
               <Donut unit="ha" data={byClass.map((c) => ({ label: c.name, value: c.ha, color: classColor(c.name) }))} />
             </div>
             <div>
@@ -338,7 +345,11 @@ const Dashboard = () => {
                 </li>
               ))}
             </ul>
-            {filtered.features.length > 50 && <p className="text-xs text-slate-500">Showing first 50. Narrow filters to see more.</p>}
+            {filtered.features.length > listMax && (
+              <button className="w-full rounded-lg border border-slate-300 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50" onClick={() => setListMax(listMax + LIST_STEP)}>
+                Showing {listMax} of {filtered.features.length.toLocaleString()}. Show {Math.min(LIST_STEP, filtered.features.length - listMax)} more
+              </button>
+            )}
           </section>
 
           <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
@@ -352,15 +363,15 @@ const Dashboard = () => {
             <input className={field} placeholder="Search farm ID or owner" value={query} onChange={(e) => setQuery(e.target.value)} />
             <select className={field} value={municipality} onChange={(e) => { setMunicipality(e.target.value); setBarangay(""); }}>
               <option value="">All municipalities</option>
-              {uniq(farms.features.map((f) => f.properties.municipality)).map((m) => <option key={m}>{m}</option>)}
+              {uniq(all.features.map((f) => f.properties.municipality)).map((m) => <option key={m}>{m}</option>)}
             </select>
             <select className={field} value={barangay} onChange={(e) => setBarangay(e.target.value)}>
               <option value="">All barangays</option>
-              {uniq(farms.features.filter((f) => !municipality || f.properties.municipality === municipality).map((f) => f.properties.barangay)).map((b) => <option key={b}>{b}</option>)}
+              {uniq(all.features.filter((f) => !municipality || f.properties.municipality === municipality).map((f) => f.properties.barangay)).map((b) => <option key={b}>{b}</option>)}
             </select>
             <select className={field} value={classification} onChange={(e) => setClassification(e.target.value)}>
               <option value="">All classifications</option>
-              {uniq(classed!.features.map((f) => f.properties.classification)).map((c) => <option key={c}>{c}</option>)}
+              {uniq((classed ?? all).features.map((f) => f.properties.classification)).map((c) => <option key={c}>{c}</option>)}
             </select>
             {query && (
               <ul className="max-h-40 overflow-y-auto rounded border border-slate-200 bg-white text-sm">
@@ -509,7 +520,7 @@ const Dashboard = () => {
 
         <main className="relative isolate mx-3 mb-3 min-h-0 flex-1 overflow-hidden rounded-2xl border border-slate-200 md:ml-3">
           {view3d
-            ? <FarmMap3D farms={filtered} selected={selected} onSelect={selectFarm} showFarms={showFarms} datasets={datasets} showCrops={showCrops} showBrgys={showBrgys} cropColors={areaClassed} />
+            ? <FarmMap3D farms={filtered} selected={selected} onSelect={selectFarm} showFarms={showFarms} datasets={datasets} showCrops={showCrops} showBrgys={showBrgys} cropColors={view3d && area ? classed : null} />
             : <FarmMap farms={filtered} selected={selected} onSelect={selectFarm} showFarms={showFarms} before={before} after={after} split={split} opacity={opacity} datasets={datasets} fitNdvi={!!area} showCrops={showCrops} showBrgys={showBrgys} />}
           <div className="absolute left-3 top-3 z-[1000] flex overflow-hidden rounded-lg border border-slate-300 bg-white text-xs font-bold shadow md:left-auto md:right-16">
             {([["2D satellite", false], ["3D parcels", true]] as const).map(([name, v]) => (
